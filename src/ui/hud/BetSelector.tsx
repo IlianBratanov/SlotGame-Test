@@ -1,6 +1,6 @@
 import { gameConfig } from '../../core/config';
 import { useGame, useSend } from '../GameContext';
-import { formatMoney } from '../format';
+import { formatMoney } from '../../core/format';
 
 export function BetSelector() {
   const bet = useGame(s => s.bet);

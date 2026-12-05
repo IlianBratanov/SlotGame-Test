@@ -124,7 +124,9 @@ export class Reel extends Container {
     window.forEach((slot, i) => {
       const view = this.slots[i];
       view.setSymbol(this.strip[slot.stripIndex]);
-      view.y = slot.y * CELL.height;
+      // SymbolView е с pivot в центъра, затова позиционираме центъра на клетката.
+      view.x = CELL.width / 2;
+      view.y = slot.y * CELL.height + CELL.height / 2;
     });
   }
 }

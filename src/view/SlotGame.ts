@@ -5,6 +5,7 @@ import type { GameStore } from '../core/store';
 import type { Phase } from '../core/types';
 import { CELL, DESIGN } from './layout';
 import { ReelSet } from './ReelSet';
+import { WinPresenter } from './WinPresenter';
 
 export interface SlotGameDeps {
   store: GameStore;
@@ -20,11 +21,11 @@ export class SlotGame {
   private readonly app = new Application();
   private readonly root = new Container();
   private readonly unsubscribers: Array<() => void> = [];
-  private readonly timers: ReturnType<typeof setTimeout>[] = [];
   private initialized = false;
   private destroyed = false;
 
   private reelSet!: ReelSet;
+  private winPresenter!: WinPresenter;
   private phaseText!: Text;
 
   constructor(private readonly deps: SlotGameDeps) {}
@@ -60,7 +61,6 @@ export class SlotGame {
     if (this.destroyed) return;
     this.destroyed = true;
     this.unsubscribers.forEach(off => off());
-    this.timers.forEach(clearTimeout);
     if (this.initialized) {
       this.app.renderer.off('resize', this.layout);
       this.app.destroy(true, { children: true });
@@ -92,6 +92,11 @@ export class SlotGame {
     this.reelSet.position.set(x0, y0);
     this.root.addChild(this.reelSet);
 
+    // Над барабаните и без маска: линиите и сумите могат да излизат извън рамката.
+    this.winPresenter = new WinPresenter(this.reelSet, gameConfig);
+    this.winPresenter.position.copyFrom(this.reelSet.position);
+    this.root.addChild(this.winPresenter);
+
     this.phaseText = new Text({ text: '', style: { fill: 0x9999cc, fontSize: 24 } });
     this.phaseText.anchor.set(0.5);
     this.phaseText.position.set(DESIGN.width / 2, y0 + gridH + 50);
@@ -110,6 +115,7 @@ export class SlotGame {
     this.phaseText.text = phase;
 
     if (phase === 'spinning') {
+      this.winPresenter.clear();
       this.reelSet.spin();
     }
     if (phase === 'stopping') {
@@ -119,21 +125,14 @@ export class SlotGame {
         if (!this.destroyed) this.deps.send({ type: 'REELS_STOPPED' });
       });
     }
-
-    // ВРЕМЕННО (до стъпка 9, WinPresenter): затъмняване на непечелившите символи.
     if (phase === 'showWins') {
-      const symbols = this.reelSet.visibleSymbols();
       const { wins } = this.deps.store.getState().result!;
-      symbols.forEach(s => (s.alpha = 0.3));
-      wins.forEach(w => w.positions.forEach(p => (this.reelSet.symbolAt(p).alpha = 1)));
-      this.later(1500, () => {
-        symbols.forEach(s => (s.alpha = 1));
+      this.winPresenter.present(wins).then(() => {
+        if (this.destroyed) return;
         this.deps.send({ type: 'WINS_SHOWN' });
+        // Рундът свърши, но линиите продължават да се показват, докато играчът не завърти пак.
+        this.winPresenter.loop(wins);
       });
     }
-  }
-
-  private later(ms: number, fn: () => void) {
-    this.timers.push(setTimeout(fn, ms));
   }
 }

@@ -25,6 +25,9 @@ export class SymbolView extends Container {
 
   constructor() {
     super();
+    // Pivot в центъра: scale и rotation (за анимациите на печалби) стават около средата,
+    // а не около горния ляв ъгъл.
+    this.pivot.set(CELL.width / 2, CELL.height / 2);
     this.caption.anchor.set(0.5);
     this.caption.position.set(CELL.width / 2, CELL.height / 2);
     this.addChild(this.bg, this.caption);
@@ -42,5 +45,11 @@ export class SymbolView extends Container {
 
   get symbol() {
     return this.current;
+  }
+
+  /** Връща визуалното състояние по подразбиране (след анимация на печалба). */
+  resetLook() {
+    this.alpha = 1;
+    this.scale.set(1);
   }
 }

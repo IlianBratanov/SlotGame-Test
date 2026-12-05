@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { formatMoney } from '../format';
+import { formatMoney } from '../../core/format';
 
 /**
  * Число, което "брои" нагоре при увеличение.

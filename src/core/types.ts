@@ -40,3 +40,6 @@ export interface SpinResult {
 export interface InitResponse {
   balance: number;
 }
+
+/** Фазите на един рунд. Сменя ги само state machine-ът (стъпка 4). */
+export type Phase = 'idle' | 'spinning' | 'stopping' | 'showWins';

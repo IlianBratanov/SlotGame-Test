@@ -109,20 +109,20 @@ export class SlotGame {
   private onPhase(phase: Phase) {
     this.phaseText.text = phase;
 
-    // ВРЕМЕННО: без въртене (стъпка 7) и без истински WinPresenter (стъпка 9).
-    const symbols = this.reelSet.visibleSymbols();
     if (phase === 'spinning') {
-      symbols.forEach(s => (s.alpha = 0.25));
+      this.reelSet.spin();
     }
     if (phase === 'stopping') {
       const { stops } = this.deps.store.getState().result!;
-      this.later(800, () => {
-        this.reelSet.showStops(stops);
-        symbols.forEach(s => (s.alpha = 1));
-        this.deps.send({ type: 'REELS_STOPPED' });
+      this.reelSet.stopAt(stops).then(() => {
+        // Ако играта е унищожена, докато барабаните са спирали, не казваме нищо на никого.
+        if (!this.destroyed) this.deps.send({ type: 'REELS_STOPPED' });
       });
     }
+
+    // ВРЕМЕННО (до стъпка 9, WinPresenter): затъмняване на непечелившите символи.
     if (phase === 'showWins') {
+      const symbols = this.reelSet.visibleSymbols();
       const { wins } = this.deps.store.getState().result!;
       symbols.forEach(s => (s.alpha = 0.3));
       wins.forEach(w => w.positions.forEach(p => (this.reelSet.symbolAt(p).alpha = 1)));

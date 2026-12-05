@@ -1,13 +1,16 @@
 import { Container } from 'pixi.js';
+import gsap from 'gsap';
 import type { GameConfig, Position } from '../core/types';
 import { CELL } from './layout';
 import { Reel } from './Reel';
+import { REEL_TIMING as T } from './reelTiming';
 import type { SymbolView } from './SymbolView';
 
 /** Всички барабани заедно. Останалата част от view-то говори с ReelSet, не с отделните Reel-ове. */
 export class ReelSet extends Container {
   readonly reels: Reel[];
   private readonly rows: number;
+  private spinStartedAt = 0;
 
   constructor(config: GameConfig) {
     super();
@@ -18,6 +21,23 @@ export class ReelSet extends Container {
       this.addChild(reel);
       return reel;
     });
+  }
+
+  /** Всички барабани тръгват един след друг. */
+  spin() {
+    this.spinStartedAt = gsap.ticker.time;
+    this.reels.forEach((reel, i) => reel.spin(i * T.startStagger));
+  }
+
+  /**
+   * Спира барабаните един след друг на stops от сървъра.
+   * Promise-ът се изпълнява, когато и последният е спрял.
+   */
+  async stopAt(stops: number[]): Promise<void> {
+    // Ако сървърът е отговорил много бързо, барабаните все пак се въртят поне minSpinTime.
+    const elapsed = gsap.ticker.time - this.spinStartedAt;
+    const wait = Math.max(0, T.minSpinTime - elapsed);
+    await Promise.all(this.reels.map((reel, i) => reel.stopAt(stops[i], wait + i * T.stopStagger)));
   }
 
   showStops(stops: number[]) {

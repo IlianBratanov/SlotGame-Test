@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reelWindow, mod } from './reelMath';
+import { reelWindow, mod, stopTarget } from './reelMath';
 import { visibleSymbols } from '../core/grid';
 import { gameConfig } from '../core/config';
 
@@ -45,5 +45,24 @@ describe('reelWindow', () => {
         expect(shown).toEqual(visibleSymbols(reelStrips, stops, rows)[reel]);
       }
     });
+  });
+});
+
+describe('stopTarget', () => {
+  // Барабанът се върти "надолу": символите слизат, а позицията намалява.
+  it('finds the nearest position below current - minTravel that lands on the stop', () => {
+    expect(stopTarget(10, 3, 10, 4)).toBe(3);
+    expect(stopTarget(2.5, 3, 10, 4)).toBe(-7);
+  });
+
+  it('always lands on the stop, travels at least minTravel and less than one extra lap', () => {
+    for (let current = -25; current <= 25; current += 0.37) {
+      for (let stop = 0; stop < 10; stop++) {
+        const target = stopTarget(current, stop, 10, 3);
+        expect(mod(target, 10)).toBeCloseTo(stop, 9);
+        expect(current - target).toBeGreaterThanOrEqual(3);
+        expect(current - target).toBeLessThan(3 + 10);
+      }
+    }
   });
 });

@@ -29,3 +29,17 @@ export function reelWindow(stripLength: number, position: number, rows: number):
   }
   return slots;
 }
+
+/**
+ * Къде трябва да спре барабанът, за да покаже stop на горния ред.
+ *
+ * Барабанът се върти надолу (позицията намалява). Търсим най-голямото число t, такова че:
+ *   - mod(t, stripLength) === stop   (кацаме точно на сървърния резултат)
+ *   - t <= current - minTravel       (барабанът изминава поне minTravel клетки,
+ *                                      за да "влязат" новите символи отгоре)
+ */
+export function stopTarget(current: number, stop: number, stripLength: number, minTravel: number): number {
+  const limit = current - minTravel;
+  const laps = Math.floor((limit - stop) / stripLength);
+  return stop + laps * stripLength;
+}

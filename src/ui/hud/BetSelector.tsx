@@ -1,0 +1,29 @@
+import { gameConfig } from '../../core/config';
+import { useGame, useSend } from '../GameContext';
+import { formatMoney } from '../format';
+
+export function BetSelector() {
+  const bet = useGame(s => s.bet);
+  const idle = useGame(s => s.phase === 'idle');
+  const send = useSend();
+
+  const { bets } = gameConfig;
+  const i = bets.indexOf(bet);
+
+  // disabled е само визуална подсказка. Ако някой го заобиколи, машината пак ще
+  // игнорира SET_BET извън idle. Защитата е там, не тук.
+  return (
+    <div className="hud-box">
+      <div className="hud-label">Залог</div>
+      <div className="hud-bet">
+        <button disabled={!idle || i === 0} onClick={() => send({ type: 'SET_BET', bet: bets[i - 1] })}>
+          −
+        </button>
+        <span className="hud-value">{formatMoney(bet)}</span>
+        <button disabled={!idle || i === bets.length - 1} onClick={() => send({ type: 'SET_BET', bet: bets[i + 1] })}>
+          +
+        </button>
+      </div>
+    </div>
+  );
+}

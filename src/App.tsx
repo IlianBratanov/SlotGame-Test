@@ -1,5 +1,5 @@
 import { GameCanvas } from './GameCanvas';
-import { DebugPanel } from './ui/DebugPanel';
+import { Hud } from './ui/hud/Hud';
 
 // App е само "рамката": GameCanvas (Pixi) и HUD (React) стоят един до друг
 // и не знаят един за друг. App не съдържа игрова логика.
@@ -9,9 +9,7 @@ export function App() {
       <div className="stage">
         <GameCanvas />
       </div>
-      <div className="hud">
-        <DebugPanel />
-      </div>
+      <Hud />
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { gameConfig } from '../core/config';
-import { visibleSymbols } from '../core/grid';
 import type { GameEvent } from '../core/machine';
 import type { GameStore } from '../core/store';
 import type { Phase } from '../core/types';
 import { CELL, DESIGN } from './layout';
+import { ReelSet } from './ReelSet';
 
 export interface SlotGameDeps {
   store: GameStore;
@@ -24,8 +24,7 @@ export class SlotGame {
   private initialized = false;
   private destroyed = false;
 
-  // ВРЕМЕННО (до стъпка 6): мрежа от текстове вместо истински барабани.
-  private cells: Text[][] = [];
+  private reelSet!: ReelSet;
   private phaseText!: Text;
 
   constructor(private readonly deps: SlotGameDeps) {}
@@ -77,7 +76,7 @@ export class SlotGame {
   };
 
   private buildScene() {
-    const { reels, rows, reelStrips } = gameConfig;
+    const { reels, rows } = gameConfig;
     const gridW = reels * CELL.width;
     const gridH = rows * CELL.height;
     const x0 = (DESIGN.width - gridW) / 2;
@@ -89,16 +88,9 @@ export class SlotGame {
       .stroke({ width: 4, color: 0xf5c542 });
     this.root.addChild(frame);
 
-    const initial = visibleSymbols(reelStrips, new Array(reels).fill(0), rows);
-    this.cells = initial.map((column, reel) =>
-      column.map((symbol, row) => {
-        const text = new Text({ text: symbol, style: { fill: 0xffffff, fontSize: 40, fontWeight: 'bold' } });
-        text.anchor.set(0.5);
-        text.position.set(x0 + reel * CELL.width + CELL.width / 2, y0 + row * CELL.height + CELL.height / 2);
-        this.root.addChild(text);
-        return text;
-      }),
-    );
+    this.reelSet = new ReelSet(gameConfig);
+    this.reelSet.position.set(x0, y0);
+    this.root.addChild(this.reelSet);
 
     this.phaseText = new Text({ text: '', style: { fill: 0x9999cc, fontSize: 24 } });
     this.phaseText.anchor.set(0.5);
@@ -117,32 +109,25 @@ export class SlotGame {
   private onPhase(phase: Phase) {
     this.phaseText.text = phase;
 
-    // ВРЕМЕННО: имитираме барабаните и анимацията на печалбите със setTimeout.
-    // В стъпка 6-7 това става Reel/ReelSet, а в стъпка 9 WinPresenter.
+    // ВРЕМЕННО: без въртене (стъпка 7) и без истински WinPresenter (стъпка 9).
+    const symbols = this.reelSet.visibleSymbols();
     if (phase === 'spinning') {
-      this.cells.flat().forEach(cell => (cell.alpha = 0.25));
+      symbols.forEach(s => (s.alpha = 0.25));
     }
     if (phase === 'stopping') {
       const { stops } = this.deps.store.getState().result!;
-      const grid = visibleSymbols(gameConfig.reelStrips, stops, gameConfig.rows);
       this.later(800, () => {
-        grid.forEach((column, reel) =>
-          column.forEach((symbol, row) => {
-            this.cells[reel][row].text = symbol;
-            this.cells[reel][row].alpha = 1;
-          }),
-        );
+        this.reelSet.showStops(stops);
+        symbols.forEach(s => (s.alpha = 1));
         this.deps.send({ type: 'REELS_STOPPED' });
       });
     }
     if (phase === 'showWins') {
       const { wins } = this.deps.store.getState().result!;
-      const winning = new Set(wins.flatMap(w => w.positions.map(([reel, row]) => `${reel}:${row}`)));
-      this.cells.forEach((column, reel) =>
-        column.forEach((cell, row) => (cell.alpha = winning.has(`${reel}:${row}`) ? 1 : 0.3)),
-      );
+      symbols.forEach(s => (s.alpha = 0.3));
+      wins.forEach(w => w.positions.forEach(p => (this.reelSet.symbolAt(p).alpha = 1)));
       this.later(1500, () => {
-        this.cells.flat().forEach(cell => (cell.alpha = 1));
+        symbols.forEach(s => (s.alpha = 1));
         this.deps.send({ type: 'WINS_SHOWN' });
       });
     }

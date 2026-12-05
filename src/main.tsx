@@ -22,3 +22,4 @@ createRoot(document.getElementById('root')!).render(
     </GameProvider>
   </StrictMode>,
 );
+// Dependency injection тук е единственното място където се създават (store server machine Pixi) и свързват всички части на приложението. Всички останали части на приложението получават зависимостите си чрез props или context.

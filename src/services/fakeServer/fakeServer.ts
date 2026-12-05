@@ -1,6 +1,6 @@
 import { gameConfig } from '../../core/config';
 import { visibleSymbols } from '../../core/grid';
-import type { InitResponse, SpinResult } from '../../core/types';
+import type { GameServer } from '../../core/types';
 import { evaluateWins } from './evaluateWins';
 import { scenarios as defaultScenarios } from './scenarios';
 
@@ -9,12 +9,6 @@ export interface FakeServerOptions {
   scenarios?: number[][];
   /** Изкуствено забавяне, за да прилича на мрежа. В тестовете е 0. */
   latencyMs?: number;
-}
-
-/** Същият интерфейс, който би имал истински ApiClient. Останалата част от играта вижда само това. */
-export interface GameServer {
-  init(): Promise<InitResponse>;
-  spin(bet: number): Promise<SpinResult>;
 }
 
 export function createFakeServer(options: FakeServerOptions = {}): GameServer {

@@ -43,3 +43,12 @@ export interface InitResponse {
 
 /** Фазите на един рунд. Сменя ги само state machine-ът (стъпка 4). */
 export type Phase = 'idle' | 'spinning' | 'stopping' | 'showWins';
+
+/**
+ * Какво очаква играта от сървъра. Интерфейсът е в core/, а имплементациите
+ * (fakeServer, по-късно истински ApiClient) са в services/ и го имплементират.
+ */
+export interface GameServer {
+  init(): Promise<InitResponse>;
+  spin(bet: number): Promise<SpinResult>;
+}

@@ -1,13 +1,25 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useStore } from 'zustand';
+import type { GameMachine } from '../core/machine';
 import type { GameState, GameStore } from '../core/store';
 
-// Store-ът се създава ИЗВЪН React (в main.tsx) и се подава надолу през Context.
-// React не го притежава, само го чете.
-const GameContext = createContext<GameStore | null>(null);
+// Store-ът и машината се създават ИЗВЪН React (в main.tsx) и се подават надолу през Context.
+// React не ги притежава: от store-а чете, а на машината праща събития.
+interface GameContextValue {
+  store: GameStore;
+  machine: GameMachine;
+}
 
-export function GameProvider({ store, children }: { store: GameStore; children: ReactNode }) {
-  return <GameContext.Provider value={store}>{children}</GameContext.Provider>;
+const GameContext = createContext<GameContextValue | null>(null);
+
+export function GameProvider({ store, machine, children }: GameContextValue & { children: ReactNode }) {
+  return <GameContext.Provider value={{ store, machine }}>{children}</GameContext.Provider>;
+}
+
+function useGameContext() {
+  const ctx = useContext(GameContext);
+  if (!ctx) throw new Error('Game hooks must be used inside <GameProvider>');
+  return ctx;
 }
 
 /**
@@ -17,7 +29,10 @@ export function GameProvider({ store, children }: { store: GameStore; children: 
  *   const balance = useGame(s => s.balance);
  */
 export function useGame<T>(selector: (state: GameState) => T): T {
-  const store = useContext(GameContext);
-  if (!store) throw new Error('useGame must be used inside <GameProvider>');
-  return useStore(store, selector);
+  return useStore(useGameContext().store, selector);
+}
+
+/** Функцията, с която UI-ът праща събития. Това е единственото, което React може да "прави". */
+export function useSend() {
+  return useGameContext().machine.send;
 }

@@ -16,7 +16,11 @@ export function GameProvider({ store, machine, children }: GameContextValue & { 
   return <GameContext.Provider value={{ store, machine }}>{children}</GameContext.Provider>;
 }
 
-function useGameContext() {
+/**
+ * Суровият достъп до store и machine. Трябва САМО на моста GameCanvas, за да ги подаде на Pixi.
+ * Обикновените UI компоненти ползват useGame и useSend.
+ */
+export function useGameServices() {
   const ctx = useContext(GameContext);
   if (!ctx) throw new Error('Game hooks must be used inside <GameProvider>');
   return ctx;
@@ -29,10 +33,10 @@ function useGameContext() {
  *   const balance = useGame(s => s.balance);
  */
 export function useGame<T>(selector: (state: GameState) => T): T {
-  return useStore(useGameContext().store, selector);
+  return useStore(useGameServices().store, selector);
 }
 
 /** Функцията, с която UI-ът праща събития. Това е единственото, което React може да "прави". */
 export function useSend() {
-  return useGameContext().machine.send;
+  return useGameServices().machine.send;
 }

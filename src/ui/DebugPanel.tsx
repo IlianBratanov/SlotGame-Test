@@ -29,7 +29,7 @@ function ErrorRow() {
 }
 
 // Бутоните само ПРАЩАТ събития. Не проверяват фазата: това е работа на машината.
-// "REELS_STOPPED" и "WINS_SHOWN" после ще ги праща Pixi. Засега ги натискаш ти.
+// REELS_STOPPED и WINS_SHOWN вече ги праща Pixi (SlotGame).
 function Controls() {
   const send = useSend();
   return (
@@ -40,8 +40,6 @@ function Controls() {
         </button>
       ))}
       <button onClick={() => send({ type: 'SPIN' })}>SPIN</button>
-      <button onClick={() => send({ type: 'REELS_STOPPED' })}>[pixi] REELS_STOPPED</button>
-      <button onClick={() => send({ type: 'WINS_SHOWN' })}>[pixi] WINS_SHOWN</button>
     </div>
   );
 }

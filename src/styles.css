@@ -6,3 +6,6 @@ html, body, #root { margin: 0; height: 100%; background: #111; color: #eee; font
 .debug { flex-wrap: wrap; align-items: center; }
 .debug-controls { display: flex; gap: 6px; }
 .debug-controls button { font: inherit; padding: 4px 8px; }
+.stage { min-height: 0; }
+.game-canvas { position: absolute; inset: 0; }
+.game-canvas canvas { display: block; }

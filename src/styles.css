@@ -33,3 +33,9 @@ html, body, #root { margin: 0; height: 100%; background: #111; color: #eee; font
   margin-bottom: 8px; padding: 6px 12px; border-radius: 6px;
   background: #d7263d; color: #fff; font-size: 14px;
 }
+.spin-stop, .spin-skip { background: radial-gradient(#ff8fa3, #d7263d); color: #fff; }
+.turbo-button {
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid #2b2b55;
+  background: #1d1d38; color: #666; font-size: 20px; cursor: pointer;
+}
+.turbo-button.on { color: #f5c542; border-color: #f5c542; box-shadow: 0 0 12px #f5c54288; }

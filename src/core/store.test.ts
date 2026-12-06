@@ -11,6 +11,8 @@ describe('gameStore', () => {
       bet: gameConfig.bets[0],
       result: null,
       error: null,
+      skipRequested: false,
+      turbo: false,
     });
   });
 

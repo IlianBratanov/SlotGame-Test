@@ -129,4 +129,77 @@ describe('game machine', () => {
     machine.send({ type: 'SPIN' });
     expect(store.getState().error).toBeNull();
   });
+
+  describe('hurry up (quick stop / skip)', () => {
+    it('SPIN while spinning asks for a quick stop without calling the server again', async () => {
+      const { store, server, machine } = setup();
+      const spy = vi.spyOn(server, 'spin');
+      await machine.start();
+      machine.send({ type: 'SPIN' });
+      machine.send({ type: 'SPIN' });
+      expect(store.getState()).toMatchObject({ phase: 'spinning', skipRequested: true });
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('SPIN while stopping asks for a quick stop', async () => {
+      const { store, machine } = setup();
+      await machine.start();
+      machine.send({ type: 'SPIN' });
+      await waitForPhase(store, 'stopping');
+      machine.send({ type: 'SPIN' });
+      expect(store.getState()).toMatchObject({ phase: 'stopping', skipRequested: true });
+    });
+
+    it('keeps a quick stop requested while spinning when the server answers', async () => {
+      const { store, machine } = setup();
+      await machine.start();
+      machine.send({ type: 'SPIN' });
+      machine.send({ type: 'SPIN' });
+      await waitForPhase(store, 'stopping');
+      expect(store.getState().skipRequested).toBe(true);
+    });
+
+    it('entering showWins clears the request, so a quick stop does not also skip the wins', async () => {
+      const { store, machine } = setup({ scenarios: [WIN] });
+      await machine.start();
+      machine.send({ type: 'SPIN' });
+      await waitForPhase(store, 'stopping');
+      machine.send({ type: 'SPIN' });
+      machine.send({ type: 'REELS_STOPPED' });
+      expect(store.getState()).toMatchObject({ phase: 'showWins', skipRequested: false });
+    });
+
+    it('SPIN while showing wins asks to skip the presentation and stays in showWins', async () => {
+      const { store, machine } = setup({ scenarios: [WIN] });
+      await machine.start();
+      machine.send({ type: 'SPIN' });
+      await waitForPhase(store, 'stopping');
+      machine.send({ type: 'REELS_STOPPED' });
+      machine.send({ type: 'SPIN' });
+      expect(store.getState()).toMatchObject({ phase: 'showWins', skipRequested: true });
+    });
+
+    it('a new round starts with no request', async () => {
+      const { store, machine } = setup();
+      await machine.start();
+      machine.send({ type: 'SPIN' });
+      machine.send({ type: 'SPIN' });
+      await waitForPhase(store, 'stopping');
+      machine.send({ type: 'REELS_STOPPED' });
+      machine.send({ type: 'SPIN' });
+      expect(store.getState()).toMatchObject({ phase: 'spinning', skipRequested: false });
+    });
+  });
+
+  describe('turbo', () => {
+    it('TOGGLE_TURBO flips turbo in any phase', async () => {
+      const { store, machine } = setup();
+      await machine.start();
+      machine.send({ type: 'TOGGLE_TURBO' });
+      expect(store.getState().turbo).toBe(true);
+      machine.send({ type: 'SPIN' });
+      machine.send({ type: 'TOGGLE_TURBO' });
+      expect(store.getState()).toMatchObject({ phase: 'spinning', turbo: false });
+    });
+  });
 });

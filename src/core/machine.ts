@@ -6,6 +6,7 @@ import type { GameConfig, GameServer, Phase, SpinResult } from './types';
 export type GameEvent =
   | { type: 'SPIN' }
   | { type: 'SET_BET'; bet: number }
+  | { type: 'TOGGLE_TURBO' }
   | { type: 'REELS_STOPPED' }
   | { type: 'WINS_SHOWN' };
 
@@ -16,10 +17,10 @@ type InternalEvent =
 
 type AnyEvent = GameEvent | InternalEvent;
 
+type Handlers = { [T in AnyEvent['type']]?: (event: Extract<AnyEvent, { type: T }>) => void };
+
 /** За всяка фаза: кои събития приема и какво прави с тях. Всичко останало се игнорира. */
-type Transitions = {
-  [P in Phase]: { [T in AnyEvent['type']]?: (event: Extract<AnyEvent, { type: T }>) => void };
-};
+type Transitions = { [P in Phase]: Handlers };
 
 export interface GameMachineDeps {
   store: GameStore;
@@ -48,7 +49,7 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
           return;
         }
         // Залогът се маха от показания баланс веднага, още преди сървърът да отговори.
-        set({ phase: 'spinning', balance: balance - bet, result: null, error: null });
+        set({ phase: 'spinning', balance: balance - bet, result: null, error: null, skipRequested: false });
 
         server.spin(bet).then(
           result => dispatch({ type: 'SERVER_RESULT', result }),
@@ -58,6 +59,10 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
     },
 
     spinning: {
+      // Резултатът още го няма, затова не можем да спрем. Записваме желанието:
+      // когато дойде резултатът, барабаните ще спрат бързо.
+      SPIN: () => set({ skipRequested: true }),
+
       SERVER_RESULT: ({ result }) => set({ phase: 'stopping', result }),
 
       SERVER_ERROR: ({ message }) => {
@@ -67,21 +72,30 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
     },
 
     stopping: {
+      SPIN: () => set({ skipRequested: true }),
+
       // Барабаните са спрели (казва го Pixi). Чак сега показваме новия баланс.
+      // skipRequested се нулира: бързото спиране не трябва автоматично да прескочи и печалбите.
       REELS_STOPPED: () => {
         const result = get().result!;
-        set({ phase: result.totalWin > 0 ? 'showWins' : 'idle', balance: result.balance });
+        set({ phase: result.totalWin > 0 ? 'showWins' : 'idle', balance: result.balance, skipRequested: false });
       },
     },
 
     showWins: {
+      SPIN: () => set({ skipRequested: true }),
       WINS_SHOWN: () => set({ phase: 'idle' }),
     },
   };
 
+  /** Събития, които важат във всяка фаза. Проверяват се преди таблицата на фазата. */
+  const always: Handlers = {
+    TOGGLE_TURBO: () => set({ turbo: !get().turbo }),
+  };
+
   function dispatch(event: AnyEvent) {
     const phase = get().phase;
-    const handler = transitions[phase][event.type] as ((e: AnyEvent) => void) | undefined;
+    const handler = (always[event.type] ?? transitions[phase][event.type]) as ((e: AnyEvent) => void) | undefined;
     if (!handler) {
       log?.(`[fsm] ${phase}: ignored ${event.type}`);
       return;

@@ -24,6 +24,8 @@ export class WinPresenter extends Container {
     style: { fill: 0xffffff, fontSize: 40, fontWeight: '900', stroke: { color: 0x14142b, width: 8 } },
   });
   private timeline: gsap.core.Timeline | null = null;
+  /** true по време на present(), false по време на loop(). Само present() може да се прескочи. */
+  private presenting = false;
 
   constructor(
     private readonly reelSet: ReelSet,
@@ -35,23 +37,36 @@ export class WinPresenter extends Container {
     this.addChild(this.lines, this.amount);
   }
 
-  /** Пълната презентация. Изпълнява се, когато свърши. */
-  present(wins: LineWin[]): Promise<void> {
+  /** Пълната презентация. Изпълнява се, когато свърши или бъде прескочена. */
+  present(wins: LineWin[], speed = 1): Promise<void> {
     this.clear();
     return new Promise(resolve => {
-      const tl = gsap.timeline({ onComplete: resolve });
+      const tl = gsap.timeline({
+        onComplete: () => {
+          this.presenting = false;
+          resolve();
+        },
+      });
       this.addAllWinsStep(tl, wins);
       wins.forEach(win => this.addLineStep(tl, win));
+      tl.timeScale(speed);
       this.timeline = tl;
+      this.presenting = true;
     });
   }
 
+  /** Прескача до края на present(). Promise-ът му се изпълнява веднага. */
+  skip() {
+    if (this.presenting) this.timeline?.progress(1);
+  }
+
   /** Безкраен цикъл по линиите, докато не се извика clear(). */
-  loop(wins: LineWin[]) {
+  loop(wins: LineWin[], speed = 1) {
     this.clear();
     if (wins.length === 0) return;
     const tl = gsap.timeline({ repeat: -1 });
     wins.forEach(win => this.addLineStep(tl, win));
+    tl.timeScale(speed);
     this.timeline = tl;
   }
 
@@ -59,6 +74,7 @@ export class WinPresenter extends Container {
   clear() {
     this.timeline?.kill();
     this.timeline = null;
+    this.presenting = false;
     this.lines.clear();
     this.amount.visible = false;
     this.reelSet.visibleSymbols().forEach(s => {

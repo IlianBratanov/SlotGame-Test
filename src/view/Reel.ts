@@ -3,8 +3,14 @@ import gsap from 'gsap';
 import type { SymbolId } from '../core/types';
 import { CELL } from './layout';
 import { reelWindow, stopTarget } from './reelMath';
-import { REEL_TIMING as T } from './reelTiming';
+import { QUICK_STOP_TIMING, type ReelTiming } from './reelTiming';
 import { SymbolView } from './SymbolView';
+
+interface StopRequest {
+  stop: number;
+  timing: ReelTiming;
+  resolve: () => void;
+}
 
 /**
  * Един барабан: лента от символи, видима през маска.
@@ -23,7 +29,10 @@ export class Reel extends Container {
   /** Текущото движение (wind-up + въртене или спиране). Винаги само едно. */
   private motion: gsap.core.Animation | null = null;
   /** Изчакването преди спиране (stopAt с delay). Междувременно motion продължава да върти. */
-  private pending: gsap.core.Timeline | null = null;
+  private pending: gsap.core.Tween | null = null;
+  /** Заявката за спиране, докато не е изпълнена. */
+  private request: StopRequest | null = null;
+  private braking = false;
 
   constructor(
     private readonly strip: SymbolId[],
@@ -59,48 +68,46 @@ export class Reel extends Container {
   setStop(stop: number) {
     this.pending?.kill();
     this.setMotion(null);
+    this.request = null;
     this.reelPosition = stop;
   }
 
   /** Тръгва и се върти безкрайно, докато не дойде stopAt(). */
-  spin(delay = 0) {
+  spin(delay: number, t: ReelTiming) {
     const len = this.strip.length;
     const tl = gsap.timeline({ delay });
     // 1. Малко "дръпване" нагоре, както при механичните машини.
-    tl.to(this, { reelPosition: `+=${T.windUp}`, duration: T.windUpDuration, ease: 'power1.out' });
+    tl.to(this, { reelPosition: `+=${t.windUp}`, duration: t.windUpDuration, ease: 'power1.out' });
     // 2. Безкрайно въртене: една обиколка на лентата, повтаряна вечно. Скокът с цяла
     //    обиколка при повторението не се вижда, защото mod(pos, len) е същият.
-    tl.to(this, { reelPosition: `-=${len}`, duration: len / T.speed, ease: 'none', repeat: -1 });
+    tl.to(this, { reelPosition: `-=${len}`, duration: len / t.speed, ease: 'none', repeat: -1 });
     this.setMotion(tl);
   }
 
-  /** Спира на stop. Promise-ът се изпълнява, когато барабанът е напълно спрял. */
-  stopAt(stop: number, delay = 0): Promise<void> {
+  /** Спира на stop след delay. Promise-ът се изпълнява, когато барабанът е напълно спрял. */
+  stopAt(stop: number, delay: number, timing: ReelTiming): Promise<void> {
     return new Promise(resolve => {
-      // Продължаваме да се въртим през delay-а, после смятаме спирането от ТЕКУЩАТА позиция.
-      const tl = gsap.timeline({ delay });
-      tl.add(() => {
-        const from = this.stripPos;
-        const target = stopTarget(from, stop, this.strip.length, T.minTravel);
-        const brake = gsap.timeline({
-          onComplete: () => {
-            // Нормализираме: -47 и 3 изглеждат еднакво, но не искаме числото да расте вечно.
-            this.reelPosition = stop;
-            resolve();
-          },
-        });
-        // Със същата скорост до малко след целта, после назад до нея (bounce).
-        brake.to(this, {
-          reelPosition: target - T.bounce,
-          duration: (from - (target - T.bounce)) / T.speed,
-          ease: 'none',
-        });
-        brake.to(this, { reelPosition: target, duration: T.bounceDuration, ease: 'power2.out' });
-        this.setMotion(brake);
-      });
+      this.request = { stop, timing, resolve };
+      this.braking = false;
       this.pending?.kill();
-      this.pending = tl;
+      // Продължаваме да се въртим през delay-а, после смятаме спирането от ТЕКУЩАТА позиция.
+      this.pending = gsap.delayedCall(delay, () => this.brake(timing));
     });
+  }
+
+  /**
+   * Бърз стоп. Ако барабанът още чака реда си, спира веднага с QUICK_STOP_TIMING.
+   * Ако вече спира, просто ускоряваме спирането.
+   * Promise-ът от stopAt() остава същият: който чака, не разбира разликата.
+   */
+  slam() {
+    if (!this.request) return;
+    if (this.braking) {
+      this.motion?.timeScale(3);
+      return;
+    }
+    this.pending?.kill();
+    this.brake(QUICK_STOP_TIMING);
   }
 
   /** SymbolView-ът на видим ред (0 = горе). Валидно само когато барабанът стои на цяла позиция. */
@@ -112,6 +119,27 @@ export class Reel extends Container {
     this.pending?.kill();
     this.setMotion(null);
     super.destroy(options);
+  }
+
+  private brake(t: ReelTiming) {
+    const request = this.request!;
+    this.braking = true;
+
+    const from = this.stripPos;
+    const target = stopTarget(from, request.stop, this.strip.length, t.minTravel);
+    const tl = gsap.timeline({
+      onComplete: () => {
+        // Нормализираме: -47 и 3 изглеждат еднакво, но не искаме числото да расте вечно.
+        this.reelPosition = request.stop;
+        this.request = null;
+        this.braking = false;
+        request.resolve();
+      },
+    });
+    // Със същата скорост до малко след целта, после назад до нея (bounce).
+    tl.to(this, { reelPosition: target - t.bounce, duration: (from - (target - t.bounce)) / t.speed, ease: 'none' });
+    tl.to(this, { reelPosition: target, duration: t.bounceDuration, ease: 'power2.out' });
+    this.setMotion(tl);
   }
 
   private setMotion(next: gsap.core.Animation | null) {

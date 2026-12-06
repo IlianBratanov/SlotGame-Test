@@ -5,6 +5,7 @@ import type { GameStore } from '../core/store';
 import type { Phase } from '../core/types';
 import { CELL, DESIGN } from './layout';
 import { ReelSet } from './ReelSet';
+import { timingFor, winSpeedFor } from './reelTiming';
 import { WinPresenter } from './WinPresenter';
 
 export interface SlotGameDeps {
@@ -108,31 +109,43 @@ export class SlotGame {
     const { store } = this.deps;
     this.unsubscribers.push(
       store.subscribe(s => s.phase, phase => this.onPhase(phase), { fireImmediately: true }),
+      store.subscribe(s => s.skipRequested, requested => requested && this.onSkipRequested()),
     );
   }
 
   private onPhase(phase: Phase) {
     this.phaseText.text = phase;
 
+    const { turbo, result, skipRequested } = this.deps.store.getState();
+
     if (phase === 'spinning') {
       this.winPresenter.clear();
-      this.reelSet.spin();
+      this.reelSet.spin(timingFor(turbo));
     }
     if (phase === 'stopping') {
-      const { stops } = this.deps.store.getState().result!;
-      this.reelSet.stopAt(stops).then(() => {
+      this.reelSet.stopAt(result!.stops, timingFor(turbo)).then(() => {
         // Ако играта е унищожена, докато барабаните са спирали, не казваме нищо на никого.
         if (!this.destroyed) this.deps.send({ type: 'REELS_STOPPED' });
       });
+      // Играчът е натиснал STOP още докато чакахме сървъра.
+      if (skipRequested) this.reelSet.quickStop();
     }
     if (phase === 'showWins') {
-      const { wins } = this.deps.store.getState().result!;
-      this.winPresenter.present(wins).then(() => {
+      const { wins } = result!;
+      this.winPresenter.present(wins, winSpeedFor(turbo)).then(() => {
         if (this.destroyed) return;
         this.deps.send({ type: 'WINS_SHOWN' });
         // Рундът свърши, но линиите продължават да се показват, докато играчът не завърти пак.
-        this.winPresenter.loop(wins);
+        this.winPresenter.loop(wins, winSpeedFor(turbo));
       });
     }
+  }
+
+  /** Машината е записала "побързай". Какво значи това, зависи от фазата. */
+  private onSkipRequested() {
+    const { phase } = this.deps.store.getState();
+    if (phase === 'stopping') this.reelSet.quickStop();
+    if (phase === 'showWins') this.winPresenter.skip();
+    // В 'spinning' още няма резултат: ще спрем бързо, когато дойде (виж onPhase('stopping')).
   }
 }

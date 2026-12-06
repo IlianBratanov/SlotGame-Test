@@ -12,6 +12,14 @@ export interface GameState {
   /** Последният отговор от сървъра. Pixi го ползва, за да спре барабаните на верните места. */
   result: SpinResult | null;
   error: string | null;
+  /**
+   * Играчът е натиснал SPIN, докато рундът тече: "побързай".
+   * Машината само го записва. View-то решава какво значи в текущата фаза:
+   * в spinning/stopping спира барабаните бързо, в showWins прескача презентацията.
+   */
+  skipRequested: boolean;
+  /** По-бързи анимации за всички следващи рундове. */
+  turbo: boolean;
 }
 
 const defaults: GameState = {
@@ -20,6 +28,8 @@ const defaults: GameState = {
   bet: gameConfig.bets[0],
   result: null,
   error: null,
+  skipRequested: false,
+  turbo: false,
 };
 
 /**

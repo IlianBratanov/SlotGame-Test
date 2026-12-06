@@ -2,8 +2,10 @@ import { gameConfig } from './config';
 import type { GameStore } from './store';
 import type { GameConfig, GameServer, Phase, SpinResult } from './types';
 
-/** Събития отвън: от React (SPIN, SET_BET) и от Pixi (REELS_STOPPED, WINS_SHOWN). */
+/** Събития отвън: от React (SPIN, SET_BET, TOGGLE_TURBO) и от Pixi (LOAD_*, ASSETS_LOADED, REELS_STOPPED, WINS_SHOWN). */
 export type GameEvent =
+  | { type: 'LOAD_PROGRESS'; progress: number }
+  | { type: 'ASSETS_LOADED' }
   | { type: 'SPIN' }
   | { type: 'SET_BET'; bet: number }
   | { type: 'TOGGLE_TURBO' }
@@ -12,6 +14,7 @@ export type GameEvent =
 
 /** Вътрешни събития: отговорът на сървъра също минава през таблицата с преходи. */
 type InternalEvent =
+  | { type: 'SERVER_READY'; balance: number }
   | { type: 'SERVER_RESULT'; result: SpinResult }
   | { type: 'SERVER_ERROR'; message: string };
 
@@ -34,7 +37,34 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
   const get = store.getState;
   const set = store.setState;
 
+  // Зареждането чака ДВЕ независими неща. Флаговете са вътрешни за машината:
+  // никой отвън няма нужда да ги чете, затова не са в store-а.
+  let assetsReady = false;
+  let serverReady = false;
+  const finishLoading = () => {
+    if (assetsReady && serverReady) set({ phase: 'idle', loadProgress: 1 });
+  };
+
   const transitions: Transitions = {
+    loading: {
+      LOAD_PROGRESS: ({ progress }) => set({ loadProgress: progress }),
+
+      ASSETS_LOADED: () => {
+        assetsReady = true;
+        set({ loadProgress: 1 });
+        finishLoading();
+      },
+
+      SERVER_READY: ({ balance }) => {
+        serverReady = true;
+        set({ balance });
+        finishLoading();
+      },
+
+      // Същото събитие като в spinning, но тук значи друго: няма залог за връщане.
+      SERVER_ERROR: ({ message }) => set({ error: message }),
+    },
+
     idle: {
       SET_BET: ({ bet }) => {
         if (config.bets.includes(bet)) set({ bet });
@@ -108,9 +138,14 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
     /** Единственият начин отвън да се промени нещо в играта. */
     send: (event: GameEvent) => dispatch(event),
 
+    /** Пита сървъра за баланса. Assets ги зарежда view-то и праща ASSETS_LOADED. */
     async start() {
-      const { balance } = await server.init();
-      set({ balance });
+      try {
+        const { balance } = await server.init();
+        dispatch({ type: 'SERVER_READY', balance });
+      } catch (err) {
+        dispatch({ type: 'SERVER_ERROR', message: err instanceof Error ? err.message : String(err) });
+      }
     },
   };
 }

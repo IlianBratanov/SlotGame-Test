@@ -4,6 +4,7 @@ import type { GameEvent } from '../core/machine';
 import type { GameStore } from '../core/store';
 import type { Phase } from '../core/types';
 import { MACHINE, fitDesign, orientationOf, sceneLayout, DESIGNS, type Orientation } from './responsive';
+import { loadStartupAssets } from './assets';
 import { ReelSet } from './ReelSet';
 import { timingFor, winSpeedFor } from './reelTiming';
 import { WinPresenter } from './WinPresenter';
@@ -56,6 +57,12 @@ export class SlotGame {
 
     container.appendChild(this.app.canvas);
     this.app.stage.addChild(this.root);
+
+    // Зареждаме assets и докладваме прогреса на машината. React показва preloader-а
+    // според phase/loadProgress в store-а: Pixi и React пак не се познават.
+    await loadStartupAssets(progress => this.deps.send({ type: 'LOAD_PROGRESS', progress }));
+    if (this.destroyed) return;
+
     this.buildScene();
 
     // Следим размера на контейнера, а не на прозореца.
@@ -64,6 +71,7 @@ export class SlotGame {
     this.resizeTo(container);
 
     this.bindStore();
+    this.deps.send({ type: 'ASSETS_LOADED' });
   }
 
   destroy() {

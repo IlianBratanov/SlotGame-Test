@@ -3,10 +3,11 @@ import { createGameStore } from './store';
 import { gameConfig } from './config';
 
 describe('gameStore', () => {
-  it('starts idle, with the lowest bet and no result', () => {
+  it('starts loading, with the lowest bet and no result', () => {
     const store = createGameStore();
     expect(store.getState()).toEqual({
-      phase: 'idle',
+      phase: 'loading',
+      loadProgress: 0,
       balance: 0,
       bet: gameConfig.bets[0],
       result: null,
@@ -30,7 +31,7 @@ describe('gameStore', () => {
 
     store.setState({ phase: 'spinning' });
     expect(onPhase).toHaveBeenCalledTimes(1);
-    expect(onPhase).toHaveBeenCalledWith('spinning', 'idle');
+    expect(onPhase).toHaveBeenCalledWith('spinning', 'loading');
   });
 
   it('creates independent stores', () => {

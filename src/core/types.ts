@@ -41,8 +41,8 @@ export interface InitResponse {
   balance: number;
 }
 
-/** Фазите на един рунд. Сменя ги само state machine-ът (стъпка 4). */
-export type Phase = 'idle' | 'spinning' | 'stopping' | 'showWins';
+/** Фазите на играта. Сменя ги само state machine-ът. */
+export type Phase = 'loading' | 'idle' | 'spinning' | 'stopping' | 'showWins';
 
 /**
  * Какво очаква играта от сървъра. Интерфейсът е в core/, а имплементациите

@@ -7,6 +7,8 @@ import type { Phase, SpinResult } from './types';
 // state machine-ът, а store-ът пази резултата от тях.
 export interface GameState {
   phase: Phase;
+  /** 0..1, докато фазата е loading. Пише го машината, а го подава Pixi (LOAD_PROGRESS). */
+  loadProgress: number;
   balance: number;
   bet: number;
   /** Последният отговор от сървъра. Pixi го ползва, за да спре барабаните на верните места. */
@@ -23,7 +25,8 @@ export interface GameState {
 }
 
 const defaults: GameState = {
-  phase: 'idle',
+  phase: 'loading',
+  loadProgress: 0,
   balance: 0,
   bet: gameConfig.bets[0],
   result: null,

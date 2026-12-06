@@ -13,7 +13,12 @@ function setup(opts: { scenarios?: number[][]; startBalance?: number; server?: G
   const server =
     opts.server ?? createFakeServer({ latencyMs: 0, scenarios: opts.scenarios ?? [LOSE], startBalance: opts.startBalance ?? 100 });
   const machine = createGameMachine({ store, server });
-  return { store, server, machine };
+  /** Стартира играта така, както го прави истинското приложение: сървър + assets. */
+  const ready = async () => {
+    await machine.start();
+    machine.send({ type: 'ASSETS_LOADED' });
+  };
+  return { store, server, machine, ready };
 }
 
 /** Чака, докато store-ът стигне фазата (сървърът е асинхронен). */
@@ -22,31 +27,31 @@ const waitForPhase = (store: ReturnType<typeof createGameStore>, phase: string) 
 
 describe('game machine', () => {
   it('loads the balance from the server on start', async () => {
-    const { store, machine } = setup({ startBalance: 300 });
-    await machine.start();
+    const { store, ready } = setup({ startBalance: 300 });
+    await ready();
     expect(store.getState().balance).toBe(300);
   });
 
   it('SPIN in idle: goes to spinning and takes the bet from the shown balance at once', async () => {
-    const { store, machine } = setup();
-    await machine.start();
+    const { store, machine, ready } = setup();
+    await ready();
     machine.send({ type: 'SPIN' });
     expect(store.getState().phase).toBe('spinning');
     expect(store.getState().balance).toBe(99);
   });
 
   it('goes to stopping and stores the result when the server answers', async () => {
-    const { store, machine } = setup();
-    await machine.start();
+    const { store, machine, ready } = setup();
+    await ready();
     machine.send({ type: 'SPIN' });
     await waitForPhase(store, 'stopping');
     expect(store.getState().result?.stops).toEqual(LOSE);
   });
 
   it('ignores SPIN while a round is running', async () => {
-    const { store, server, machine } = setup();
+    const { store, server, machine, ready } = setup();
     const spy = vi.spyOn(server, 'spin');
-    await machine.start();
+    await ready();
     machine.send({ type: 'SPIN' });
     machine.send({ type: 'SPIN' });
     await waitForPhase(store, 'stopping');
@@ -55,8 +60,8 @@ describe('game machine', () => {
   });
 
   it('losing round: REELS_STOPPED goes back to idle with the server balance', async () => {
-    const { store, machine } = setup();
-    await machine.start();
+    const { store, machine, ready } = setup();
+    await ready();
     machine.send({ type: 'SPIN' });
     await waitForPhase(store, 'stopping');
     machine.send({ type: 'REELS_STOPPED' });
@@ -65,8 +70,8 @@ describe('game machine', () => {
   });
 
   it('winning round: REELS_STOPPED goes to showWins, WINS_SHOWN goes to idle', async () => {
-    const { store, machine } = setup({ scenarios: [WIN] });
-    await machine.start();
+    const { store, machine, ready } = setup({ scenarios: [WIN] });
+    await ready();
     machine.send({ type: 'SPIN' });
     await waitForPhase(store, 'stopping');
     machine.send({ type: 'REELS_STOPPED' });
@@ -77,16 +82,16 @@ describe('game machine', () => {
   });
 
   it('ignores REELS_STOPPED and WINS_SHOWN when they do not belong to the phase', async () => {
-    const { store, machine } = setup();
-    await machine.start();
+    const { store, machine, ready } = setup();
+    await ready();
     machine.send({ type: 'REELS_STOPPED' });
     machine.send({ type: 'WINS_SHOWN' });
     expect(store.getState().phase).toBe('idle');
   });
 
   it('SET_BET changes the bet only in idle and only to a configured value', async () => {
-    const { store, machine } = setup();
-    await machine.start();
+    const { store, machine, ready } = setup();
+    await ready();
     machine.send({ type: 'SET_BET', bet: 5 });
     expect(store.getState().bet).toBe(5);
     machine.send({ type: 'SET_BET', bet: 3 });
@@ -97,9 +102,9 @@ describe('game machine', () => {
   });
 
   it('does not call the server when the bet is larger than the balance', async () => {
-    const { store, server, machine } = setup({ startBalance: 4 });
+    const { store, server, machine, ready } = setup({ startBalance: 4 });
     const spy = vi.spyOn(server, 'spin');
-    await machine.start();
+    await ready();
     machine.send({ type: 'SET_BET', bet: 5 });
     machine.send({ type: 'SPIN' });
     expect(spy).not.toHaveBeenCalled();
@@ -113,16 +118,16 @@ describe('game machine', () => {
         throw new Error('NETWORK');
       },
     };
-    const { store, machine } = setup({ server });
-    await machine.start();
+    const { store, machine, ready } = setup({ server });
+    await ready();
     machine.send({ type: 'SPIN' });
     await waitForPhase(store, 'idle');
     expect(store.getState()).toMatchObject({ balance: 50, error: 'NETWORK', result: null });
   });
 
   it('a new SPIN clears the previous error', async () => {
-    const { store, machine } = setup({ startBalance: 4 });
-    await machine.start();
+    const { store, machine, ready } = setup({ startBalance: 4 });
+    await ready();
     machine.send({ type: 'SET_BET', bet: 5 });
     machine.send({ type: 'SPIN' });
     machine.send({ type: 'SET_BET', bet: 1 });
@@ -132,9 +137,9 @@ describe('game machine', () => {
 
   describe('hurry up (quick stop / skip)', () => {
     it('SPIN while spinning asks for a quick stop without calling the server again', async () => {
-      const { store, server, machine } = setup();
+      const { store, server, machine, ready } = setup();
       const spy = vi.spyOn(server, 'spin');
-      await machine.start();
+      await ready();
       machine.send({ type: 'SPIN' });
       machine.send({ type: 'SPIN' });
       expect(store.getState()).toMatchObject({ phase: 'spinning', skipRequested: true });
@@ -142,8 +147,8 @@ describe('game machine', () => {
     });
 
     it('SPIN while stopping asks for a quick stop', async () => {
-      const { store, machine } = setup();
-      await machine.start();
+      const { store, machine, ready } = setup();
+      await ready();
       machine.send({ type: 'SPIN' });
       await waitForPhase(store, 'stopping');
       machine.send({ type: 'SPIN' });
@@ -151,8 +156,8 @@ describe('game machine', () => {
     });
 
     it('keeps a quick stop requested while spinning when the server answers', async () => {
-      const { store, machine } = setup();
-      await machine.start();
+      const { store, machine, ready } = setup();
+      await ready();
       machine.send({ type: 'SPIN' });
       machine.send({ type: 'SPIN' });
       await waitForPhase(store, 'stopping');
@@ -160,8 +165,8 @@ describe('game machine', () => {
     });
 
     it('entering showWins clears the request, so a quick stop does not also skip the wins', async () => {
-      const { store, machine } = setup({ scenarios: [WIN] });
-      await machine.start();
+      const { store, machine, ready } = setup({ scenarios: [WIN] });
+      await ready();
       machine.send({ type: 'SPIN' });
       await waitForPhase(store, 'stopping');
       machine.send({ type: 'SPIN' });
@@ -170,8 +175,8 @@ describe('game machine', () => {
     });
 
     it('SPIN while showing wins asks to skip the presentation and stays in showWins', async () => {
-      const { store, machine } = setup({ scenarios: [WIN] });
-      await machine.start();
+      const { store, machine, ready } = setup({ scenarios: [WIN] });
+      await ready();
       machine.send({ type: 'SPIN' });
       await waitForPhase(store, 'stopping');
       machine.send({ type: 'REELS_STOPPED' });
@@ -180,8 +185,8 @@ describe('game machine', () => {
     });
 
     it('a new round starts with no request', async () => {
-      const { store, machine } = setup();
-      await machine.start();
+      const { store, machine, ready } = setup();
+      await ready();
       machine.send({ type: 'SPIN' });
       machine.send({ type: 'SPIN' });
       await waitForPhase(store, 'stopping');
@@ -193,13 +198,60 @@ describe('game machine', () => {
 
   describe('turbo', () => {
     it('TOGGLE_TURBO flips turbo in any phase', async () => {
-      const { store, machine } = setup();
-      await machine.start();
+      const { store, machine, ready } = setup();
+      await ready();
       machine.send({ type: 'TOGGLE_TURBO' });
       expect(store.getState().turbo).toBe(true);
       machine.send({ type: 'SPIN' });
       machine.send({ type: 'TOGGLE_TURBO' });
       expect(store.getState()).toMatchObject({ phase: 'spinning', turbo: false });
+    });
+  });
+
+  describe('loading', () => {
+    it('starts in loading and ignores SPIN there', async () => {
+      const { store, server, machine } = setup();
+      const spy = vi.spyOn(server, 'spin');
+      machine.send({ type: 'SPIN' });
+      expect(store.getState().phase).toBe('loading');
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('stores asset loading progress', () => {
+      const { store, machine } = setup();
+      machine.send({ type: 'LOAD_PROGRESS', progress: 0.4 });
+      expect(store.getState().loadProgress).toBe(0.4);
+    });
+
+    it('waits for assets after the server is ready', async () => {
+      const { store, machine } = setup({ startBalance: 300 });
+      await machine.start();
+      expect(store.getState()).toMatchObject({ phase: 'loading', balance: 300 });
+      machine.send({ type: 'ASSETS_LOADED' });
+      expect(store.getState()).toMatchObject({ phase: 'idle', loadProgress: 1 });
+    });
+
+    it('waits for the server after the assets are ready', async () => {
+      const { store, machine } = setup({ startBalance: 300 });
+      machine.send({ type: 'ASSETS_LOADED' });
+      expect(store.getState().phase).toBe('loading');
+      await machine.start();
+      expect(store.getState()).toMatchObject({ phase: 'idle', balance: 300 });
+    });
+
+    it('stays in loading with an error when the server cannot start', async () => {
+      const server: GameServer = {
+        init: async () => {
+          throw new Error('NETWORK');
+        },
+        spin: async () => {
+          throw new Error('unused');
+        },
+      };
+      const { store, machine } = setup({ server });
+      machine.send({ type: 'ASSETS_LOADED' });
+      await machine.start();
+      expect(store.getState()).toMatchObject({ phase: 'loading', error: 'NETWORK' });
     });
   });
 });

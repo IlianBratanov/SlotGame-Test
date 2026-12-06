@@ -77,3 +77,17 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .spin-button { width: 52px; height: 52px; font-size: 26px; }
   .turbo-button { width: 36px; height: 36px; font-size: 16px; }
 }
+
+/* ---------- Preloader ----------
+   Остава в DOM-а и само избледнява: canvas-ът под него вече се рисува. */
+.preloader {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  background: #14142b;
+  transition: opacity .4s ease;
+}
+.preloader.done { opacity: 0; pointer-events: none; }
+.preloader-title { font-size: clamp(28px, 6vw, 56px); font-weight: 900; letter-spacing: .12em; color: #f5c542; }
+.preloader-bar { width: min(60vw, 360px); height: 8px; border-radius: 4px; background: #2b2b55; overflow: hidden; }
+.preloader-fill { height: 100%; background: #f5c542; transform-origin: left; transition: transform .2s ease; }
+.preloader-error { color: #ff8fa3; }

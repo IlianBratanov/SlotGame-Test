@@ -7,6 +7,7 @@
 - Част 2 минава стъпките 1–13. Всяка има **какво**, **как** и **защо**. Отвори файловете, към които сочи, и ги чети паралелно.
 - Част 3 проследява един рунд от клика до края, през всички слоеве.
 - Части 4–6 обобщават моделите, капаните и как се добавя нещо ново.
+- Част 7 (най-отдолу) е архитектурата за следващата стъпка: по една нова игра на месец, без копиране на код.
 
 ---
 
@@ -794,3 +795,125 @@ Core и view не се пипат.
 - регулаторни изисквания (лимити на autoplay, reality check, RTP, история на рундовете);
 - звук;
 - Spine анимации и big win.
+
+---
+
+## Част 7. От една игра към игра всеки месец
+
+Целта: всеки месец нова слот игра с различни бонуси и механики. Всяка се прави „от нулата“, но без копиране на код от старата.
+
+Отговорът не е „копирай старата игра и я промени“, а **engine с точки за разширение**. Всяка нова игра е тънък пакет с config, assets и собствените си функции, който „включва“ общите части. Най-трудното не е да преизползваш React компонентите, а да направиш така, че **различните механики** (cascade, hold & win, pick бонус) да се добавят, без да пипаш engine-а.
+
+### 7.1 Какво от сегашния код е общо и какво не
+
+| Вече е общо (engine) | Общо е, но е „запечено“ за тази игра | Специфично за игра |
+|---|---|---|
+| `Reel`, `ReelSet`, `reelMath`, `reelTiming` | `machine.ts`: free spins са вградени в `afterRound`, `SET_BET`, `startRound` | лентите, линиите, paytable-ът |
+| `WinPresenter`, `FreeSpinsBanner` | `SpinResult` има поле `freeSpins` и `scatter` директно | символите и SVG-тата |
+| `responsive`, `assets` (механизмът) | `SlotGame.onPhase` е един голям `if` по фази | бонус игрите |
+| `store`, `GameContext`, `GameCanvas` | `gameConfig` се **импортира директно** в `machine`, `SlotGame`, `BetSelector` | заглавие, цветове, звук |
+| целият HUD, `AnimatedNumber`, `Preloader` | `'LUCKY SEVENS'`, `LINE_COLORS`, manifest-ът са хардкоднати | layout (5×3, 6×4, megaways…) |
+
+Средната колона е работата. Принципите вече са правилни (машина, store, view, което слуша), но местата за разширение са **затворени**.
+
+### 7.2 Целева структура: monorepo
+
+```
+packages/
+  core/        ← FSM ядро, store фабрика, базови типове, GameServer интерфейс
+  reels/       ← Pixi: Reel, ReelSet, SymbolView, WinPresenter, responsive, assets loader
+  ui/          ← React: HUD компоненти, Preloader, GameContext, теми (CSS променливи)
+  features/
+    free-spins/    ← машинен модул + Pixi банер + HUD брояч
+    hold-and-win/
+    pick-bonus/
+    cascade/
+  testing/     ← replay на записани сървърни отговори, fake сървър
+games/
+  lucky-sevens/    ← config.ts, assets/, theme.css, main.ts (10–50 реда)
+  neon-fruits/     ← config + cascade + free-spins
+  dragon-coins/    ← config + hold-and-win + свой pick бонус в games/dragon-coins/src/
+```
+
+Технологично: **pnpm workspaces + Turborepo (или Nx) + Changesets** за версиите.
+
+Правилото за импортите от Част 1 се запазва, само че на ниво пакети: `core` не зависи от нищо, `reels` и `ui` зависят от `core`, но не един от друг, а `games/*` зависят от всичко.
+
+### 7.3 Четирите точки за разширение (това е същината)
+
+#### А) Config: всичко, което е данни
+
+Лентите, линиите, paytable-ът, залозите, размерът на мрежата (`reels`, `rows`), таймингите и заглавието. Валидира се със схема (например zod) при старт, така че грешка в config-а гърми веднага, а не по средата на spin.
+
+**Правило:** нищо в `packages/` не прави `import { gameConfig }`. Config-ът се **подава** (`createGame({ config })` → Context за React, deps за Pixi и машината). Сега това е най-голямото нарушение в кода.
+
+#### Б) Feature модули: една механика = един пакет с три части
+
+```ts
+// packages/features/free-spins/index.ts
+export const freeSpins = (): Feature => ({
+  id: 'freeSpins',
+  machine: {               // фази и преходи, които се "вливат" в таблицата
+    phases: { fsIntro: {...}, fsOutro: {...} },
+    afterRound: ctx => ...,  // "аз ли поемам след този рунд?"
+    spinCost: ctx => ctx.state.freeSpins ? 0 : ctx.state.bet,
+  },
+  view: (scene) => new FreeSpinsView(scene),   // Pixi: банер, рамка
+  hud:  { replaces: 'bet', component: FreeSpinsCounter },  // React слот
+});
+```
+
+Тук отиват `if (get().freeSpins)`-овете от сегашната машина: в модула, а не в ядрото. Ядрото знае само „има features, питам ги по ред“.
+
+На този етап **XState си струва**: всеки feature е вложено състояние (`base.*`, `freeSpins.*`, `holdAndWin.*`), което наследява поведението на родителя и сменя само разликите.
+
+#### В) Презентацията се води от резултата
+
+Сега `afterRound` решава накъде с фиксирани `if`-ове. При различни механики сървърът връща **последователност от стъпки**, а клиентът ги изиграва с регистрирани presenter-и:
+
+```ts
+round.steps = [
+  { type: 'reelStop', stops },
+  { type: 'wins', wins },            // линии, ways или клъстери: все са позиции + сума
+  { type: 'cascade', removed, dropped },
+  { type: 'wins', wins },
+  { type: 'trigger', feature: 'freeSpins', awarded: 10 },
+]
+```
+
+```ts
+for (const step of round.steps) await presenters[step.type].play(step);
+```
+
+Това е обобщението на модела, който вече имаме („view-то казва кога е свършило“), само че с опашка от стъпки. Cascade-ът не е специален код в ядрото, а още един presenter.
+
+Две свързани обобщения:
+- `LineWin` → общ `Win { positions, amount, kind: 'line' | 'ways' | 'cluster', path? }`. `WinPresenter` вече работи с позиции, а линията е само опционална рисунка.
+- `ReelSet` → интерфейс `SymbolGrid { spin, stopAt, quickStop, symbolAt }`. Класическите барабани, cascade мрежата и megaways са три имплементации на един интерфейс.
+
+#### Г) Skin: как изглежда
+
+- **React:** HUD компонентите четат CSS променливи (`--accent`, `--hud-bg`, `--font`). Всяка игра има `theme.css`. Ако някъде трябва различна подредба, HUD-ът има **слотове** (`<Hud slots={{ center: <MySpinButton/> }} />`), вместо да се копира целият компонент.
+- **Pixi:** конвенция за alias-и (`symbol:<ID>`, `frame`, `bg`). Engine-ът иска текстура по име, а играта я дава в manifest-а си.
+
+### 7.4 Как изглежда една нова игра
+
+```ts
+// games/neon-fruits/src/main.ts
+import { createSlotGame } from '@studio/core';
+import { freeSpins } from '@studio/features/free-spins';
+import { cascade } from '@studio/features/cascade';
+import { config } from './config';
+import { manifest } from './assets';
+import './theme.css';
+
+createSlotGame({
+  config,
+  manifest,
+  features: [cascade(), freeSpins({ intro: 'NEON SPINS' })],
+  server: new ApiClient('/api/neon-fruits'),
+}).mount('#root');
+```
+
+Ако играта има нещо уникално (например pick бонус с избор на сандъци), то живее в `games/neon-fruits/src/features/` като локален feature със същата форма. Ако втора игра поиска същото, **тогава** се мести в `packages/features/`.
+

@@ -13,7 +13,7 @@ export function BetSelector() {
   // disabled е само визуална подсказка. Ако някой го заобиколи, машината пак ще
   // игнорира SET_BET извън idle. Защитата е там, не тук.
   return (
-    <div className="hud-box">
+    <div className="hud-box hud-betbox">
       <div className="hud-label">Залог</div>
       <div className="hud-bet">
         <button disabled={!idle || i === 0} onClick={() => send({ type: 'SET_BET', bet: bets[i - 1] })}>

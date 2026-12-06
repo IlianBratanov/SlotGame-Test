@@ -8,7 +8,16 @@ import { formatMoney } from '../../core/format';
  * React се ре-рендерира ВЕДНЪЖ, когато value се смени. Междинните стойности (60 на секунда)
  * GSAP ги пише директно в DOM-а през ref, без React да участва.
  */
-export function AnimatedNumber({ value, duration = 0.8 }: { value: number; duration?: number }) {
+export function AnimatedNumber({
+  value,
+  animate = true,
+  duration = 0.8,
+}: {
+  value: number;
+  /** false → новата стойност се показва веднага (например при зареждане на баланса). */
+  animate?: boolean;
+  duration?: number;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const shown = useRef({ n: value });
 
@@ -16,8 +25,8 @@ export function AnimatedNumber({ value, duration = 0.8 }: { value: number; durat
     const el = ref.current!;
     const render = () => (el.textContent = formatMoney(shown.current.n));
 
-    // Намаление (залогът) се показва веднага. Увеличение (печалба) се брои.
-    if (value < shown.current.n) {
+    // Намаление (залогът) се показва веднага. Увеличение се брои, само ако е поискано.
+    if (!animate || value < shown.current.n) {
       shown.current.n = value;
       render();
       return;
@@ -26,6 +35,8 @@ export function AnimatedNumber({ value, duration = 0.8 }: { value: number; durat
     return () => {
       tween.kill();
     };
+    // animate нарочно не е в зависимостите: важи стойността му в момента, в който value се смени.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, duration]);
 
   return <span ref={ref}>{formatMoney(value)}</span>;

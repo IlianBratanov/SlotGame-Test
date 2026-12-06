@@ -8,7 +8,7 @@ import { AnimatedNumber } from './AnimatedNumber';
 export function WinDisplay() {
   const win = useGame(s => (s.phase === 'showWins' || s.phase === 'idle' ? (s.result?.totalWin ?? 0) : 0));
   return (
-    <div className={`hud-box ${win > 0 ? 'hud-win' : ''}`}>
+    <div className={`hud-box hud-winbox ${win > 0 ? 'hud-win' : ''}`}>
       <div className="hud-label">Печалба</div>
       <div className="hud-value">{win > 0 ? <AnimatedNumber value={win} /> : '—'}</div>
     </div>

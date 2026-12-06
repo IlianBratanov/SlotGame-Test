@@ -1,13 +1,19 @@
-html, body, #root { margin: 0; height: 100%; background: #111; color: #eee; font-family: system-ui, sans-serif; }
-.app { display: flex; flex-direction: column; height: 100%; }
+html, body, #root { margin: 0; height: 100%; background: #14142b; color: #eee; font-family: system-ui, sans-serif; }
+body { overflow: hidden; overscroll-behavior: none; }
+/* Без двоен тап за zoom и без 300ms закъснение на тъч устройства. */
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+.app { display: flex; flex-direction: column; height: 100dvh; }
 .stage { flex: 1; position: relative; min-height: 0; }
 .game-canvas { position: absolute; inset: 0; }
 .game-canvas canvas { display: block; }
 
+/* ---------- HUD: landscape (по подразбиране) ---------- */
 .hud {
   position: relative;
-  min-height: 96px;
   display: flex; align-items: center; justify-content: center; gap: 20px;
+  min-height: 96px;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
   background: linear-gradient(#1d1d38, #10101f);
   border-top: 2px solid #f5c542;
 }
@@ -28,14 +34,46 @@ html, body, #root { margin: 0; height: 100%; background: #111; color: #eee; font
   transition: transform .1s;
 }
 .spin-button:not(:disabled):active { transform: scale(.94); }
-.hud-error {
-  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
-  margin-bottom: 8px; padding: 6px 12px; border-radius: 6px;
-  background: #d7263d; color: #fff; font-size: 14px;
-}
 .spin-stop, .spin-skip { background: radial-gradient(#ff8fa3, #d7263d); color: #fff; }
 .turbo-button {
   width: 44px; height: 44px; border-radius: 50%; border: 2px solid #2b2b55;
   background: #1d1d38; color: #666; font-size: 20px; cursor: pointer;
 }
 .turbo-button.on { color: #f5c542; border-color: #f5c542; box-shadow: 0 0 12px #f5c54288; }
+.hud-error {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  margin-bottom: 8px; padding: 6px 12px; border-radius: 6px; white-space: nowrap;
+  background: #d7263d; color: #fff; font-size: 14px;
+}
+
+/* ---------- HUD: portrait (телефон) ----------
+   Два реда: числата горе, а голям бутон за палеца долу в средата. */
+@media (orientation: portrait) {
+  .hud {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-areas:
+      "balance win     bet"
+      ".       spin    turbo";
+    row-gap: 12px; column-gap: 8px;
+    justify-items: center;
+    padding-top: 12px;
+  }
+  .hud-box { min-width: 0; }
+  .hud-value { font-size: 18px; }
+  .hud-balance { grid-area: balance; }
+  .hud-winbox  { grid-area: win; }
+  .hud-betbox  { grid-area: bet; }
+  .spin-button { grid-area: spin; width: 88px; height: 88px; font-size: 44px; }
+  .turbo-button { grid-area: turbo; align-self: center; }
+}
+
+/* ---------- HUD: телефон в landscape (нисък екран) ----------
+   Височината е дефицит, затова HUD-ът се свива. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hud { min-height: 0; padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); gap: 14px; }
+  .hud-value { font-size: 16px; }
+  .hud-box { min-width: 100px; }
+  .spin-button { width: 52px; height: 52px; font-size: 26px; }
+  .turbo-button { width: 36px; height: 36px; font-size: 16px; }
+}

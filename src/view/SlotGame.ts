@@ -3,7 +3,7 @@ import { gameConfig } from '../core/config';
 import type { GameEvent } from '../core/machine';
 import type { GameStore } from '../core/store';
 import type { Phase } from '../core/types';
-import { CELL, DESIGN } from './layout';
+import { MACHINE, fitDesign, orientationOf, sceneLayout, DESIGNS, type Orientation } from './responsive';
 import { ReelSet } from './ReelSet';
 import { timingFor, winSpeedFor } from './reelTiming';
 import { WinPresenter } from './WinPresenter';
@@ -25,15 +25,21 @@ export class SlotGame {
   private initialized = false;
   private destroyed = false;
 
+  private resizeObserver: ResizeObserver | null = null;
+  private orientation: Orientation | null = null;
+
+  /** Рамка + барабани + линии. Мести се като едно цяло при смяна на ориентацията. */
+  private readonly machine = new Container();
+  private title!: Text;
   private reelSet!: ReelSet;
   private winPresenter!: WinPresenter;
-  private phaseText!: Text;
 
   constructor(private readonly deps: SlotGameDeps) {}
 
   async init(container: HTMLElement) {
     await this.app.init({
-      resizeTo: container,
+      // Без resizeTo: Pixi слуша само window.resize, а нашият контейнер може да промени
+      // размера си и без това (например HUD-ът под него стане по-висок). Ползваме ResizeObserver.
       background: '#14142b',
       antialias: true,
       resolution: window.devicePixelRatio,
@@ -52,8 +58,10 @@ export class SlotGame {
     this.app.stage.addChild(this.root);
     this.buildScene();
 
-    this.app.renderer.on('resize', this.layout);
-    this.layout();
+    // Следим размера на контейнера, а не на прозореца.
+    this.resizeObserver = new ResizeObserver(() => this.resizeTo(container));
+    this.resizeObserver.observe(container);
+    this.resizeTo(container);
 
     this.bindStore();
   }
@@ -62,46 +70,55 @@ export class SlotGame {
     if (this.destroyed) return;
     this.destroyed = true;
     this.unsubscribers.forEach(off => off());
+    this.resizeObserver?.disconnect();
     if (this.initialized) {
-      this.app.renderer.off('resize', this.layout);
       this.app.destroy(true, { children: true });
     }
   }
 
-  /** Вписва дизайн резолюцията в реалния размер, като запазва пропорциите. */
-  private layout = () => {
-    const { width, height } = this.app.screen;
-    const scale = Math.min(width / DESIGN.width, height / DESIGN.height);
-    this.root.scale.set(scale);
-    this.root.position.set((width - DESIGN.width * scale) / 2, (height - DESIGN.height * scale) / 2);
-  };
+  private resizeTo(container: HTMLElement) {
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    if (width === 0 || height === 0) return;
+    this.app.renderer.resize(width, height);
+
+    // 1. Ориентацията избира дизайна и подредбата. Пренареждаме само ако се е сменила.
+    const orientation = orientationOf(width, height);
+    if (orientation !== this.orientation) {
+      this.orientation = orientation;
+      const { machine, title } = sceneLayout(orientation);
+      this.machine.position.set(machine.x, machine.y);
+      this.title.position.set(title.x, title.y);
+    }
+
+    // 2. Мащабът вписва дизайна в екрана при всяка промяна на размера.
+    const fit = fitDesign(width, height, DESIGNS[orientation]);
+    this.root.scale.set(fit.scale);
+    this.root.position.set(fit.x, fit.y);
+  }
 
   private buildScene() {
-    const { reels, rows } = gameConfig;
-    const gridW = reels * CELL.width;
-    const gridH = rows * CELL.height;
-    const x0 = (DESIGN.width - gridW) / 2;
-    const y0 = (DESIGN.height - gridH) / 2;
-
+    const { padding } = MACHINE;
     const frame = new Graphics()
-      .roundRect(x0 - 12, y0 - 12, gridW + 24, gridH + 24, 16)
+      .roundRect(-padding, -padding, MACHINE.width + padding * 2, MACHINE.height + padding * 2, 16)
       .fill(0x24244a)
       .stroke({ width: 4, color: 0xf5c542 });
-    this.root.addChild(frame);
 
     this.reelSet = new ReelSet(gameConfig);
-    this.reelSet.position.set(x0, y0);
-    this.root.addChild(this.reelSet);
 
     // Над барабаните и без маска: линиите и сумите могат да излизат извън рамката.
     this.winPresenter = new WinPresenter(this.reelSet, gameConfig);
-    this.winPresenter.position.copyFrom(this.reelSet.position);
-    this.root.addChild(this.winPresenter);
 
-    this.phaseText = new Text({ text: '', style: { fill: 0x9999cc, fontSize: 24 } });
-    this.phaseText.anchor.set(0.5);
-    this.phaseText.position.set(DESIGN.width / 2, y0 + gridH + 50);
-    this.root.addChild(this.phaseText);
+    // Всичко в machine е в координати спрямо горния ляв ъгъл на барабаните.
+    this.machine.addChild(frame, this.reelSet, this.winPresenter);
+
+    this.title = new Text({
+      text: 'LUCKY SEVENS',
+      style: { fill: 0xf5c542, fontSize: 56, fontWeight: '900', letterSpacing: 6 },
+    });
+    this.title.anchor.set(0.5);
+
+    this.root.addChild(this.title, this.machine);
   }
 
   /** Pixi слуша store-а. Не React, не машината: само данните. */
@@ -114,8 +131,6 @@ export class SlotGame {
   }
 
   private onPhase(phase: Phase) {
-    this.phaseText.text = phase;
-
     const { turbo, result, skipRequested } = this.deps.store.getState();
 
     if (phase === 'spinning') {

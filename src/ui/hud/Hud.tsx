@@ -1,6 +1,8 @@
 import { Balance } from './Balance';
+import { useGame } from '../GameContext';
 import { BetSelector } from './BetSelector';
 import { ErrorMessage } from './ErrorMessage';
+import { FreeSpinsCounter } from './FreeSpinsCounter';
 import { SpinButton } from './SpinButton';
 import { TurboButton } from './TurboButton';
 import { WinDisplay } from './WinDisplay';
@@ -13,9 +15,15 @@ export function Hud() {
       <ErrorMessage />
       <Balance />
       <WinDisplay />
-      <BetSelector />
+      <BetOrFreeSpins />
       <SpinButton />
       <TurboButton />
     </div>
   );
+}
+
+/** По време на free spins залогът е заключен, затова на негово място стои броячът. */
+function BetOrFreeSpins() {
+  const inFree = useGame(s => s.freeSpins !== null);
+  return inFree ? <FreeSpinsCounter /> : <BetSelector />;
 }

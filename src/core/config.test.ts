@@ -9,8 +9,8 @@ describe('gameConfig', () => {
     }
   });
 
-  it('uses only symbols that exist in the paytable', () => {
-    const known = new Set(Object.keys(gameConfig.paytable));
+  it('uses only symbols that exist in the paytable (or the scatter)', () => {
+    const known = new Set([...Object.keys(gameConfig.paytable), gameConfig.scatter.symbol]);
     for (const strip of gameConfig.reelStrips) {
       for (const s of strip) expect(known.has(s)).toBe(true);
     }
@@ -24,5 +24,9 @@ describe('gameConfig', () => {
         expect(row).toBeLessThan(gameConfig.rows);
       }
     }
+  });
+
+  it('does not put the scatter in the paytable (it never pays on lines)', () => {
+    expect(Object.keys(gameConfig.paytable)).not.toContain(gameConfig.scatter.symbol);
   });
 });

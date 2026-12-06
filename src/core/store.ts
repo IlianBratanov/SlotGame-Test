@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { gameConfig } from './config';
-import type { Phase, SpinResult } from './types';
+import type { FreeSpinsState, Phase, SpinResult } from './types';
 
 // Store-ът е само ДАННИ. Няма actions като spin() или setBet(): решенията ги взима
 // state machine-ът, а store-ът пази резултата от тях.
@@ -22,6 +22,8 @@ export interface GameState {
   skipRequested: boolean;
   /** По-бързи анимации за всички следващи рундове. */
   turbo: boolean;
+  /** null = базова игра. Иначе сме във free spins и това е състоянието им (каквото е ПОКАЗАНО). */
+  freeSpins: FreeSpinsState | null;
 }
 
 const defaults: GameState = {
@@ -33,6 +35,7 @@ const defaults: GameState = {
   error: null,
   skipRequested: false,
   turbo: false,
+  freeSpins: null,
 };
 
 /**

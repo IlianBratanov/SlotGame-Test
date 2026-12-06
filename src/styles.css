@@ -91,3 +91,5 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .preloader-bar { width: min(60vw, 360px); height: 8px; border-radius: 4px; background: #2b2b55; overflow: hidden; }
 .preloader-fill { height: 100%; background: #f5c542; transform-origin: left; transition: transform .2s ease; }
 .preloader-error { color: #ff8fa3; }
+
+.hud-free .hud-value { color: #ff7ce5; }

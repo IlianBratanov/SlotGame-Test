@@ -1,10 +1,12 @@
 import { Application, Container, Graphics, Text } from 'pixi.js';
 import { gameConfig } from '../core/config';
+import { formatMoney } from '../core/format';
 import type { GameEvent } from '../core/machine';
 import type { GameStore } from '../core/store';
 import type { Phase } from '../core/types';
 import { MACHINE, fitDesign, orientationOf, sceneLayout, DESIGNS, type Orientation } from './responsive';
 import { loadStartupAssets } from './assets';
+import { FreeSpinsBanner } from './FreeSpinsBanner';
 import { ReelSet } from './ReelSet';
 import { timingFor, winSpeedFor } from './reelTiming';
 import { WinPresenter } from './WinPresenter';
@@ -31,9 +33,11 @@ export class SlotGame {
 
   /** Рамка + барабани + линии. Мести се като едно цяло при смяна на ориентацията. */
   private readonly machine = new Container();
+  private readonly frame = new Graphics();
   private title!: Text;
   private reelSet!: ReelSet;
   private winPresenter!: WinPresenter;
+  private banner!: FreeSpinsBanner;
 
   constructor(private readonly deps: SlotGameDeps) {}
 
@@ -106,11 +110,7 @@ export class SlotGame {
   }
 
   private buildScene() {
-    const { padding } = MACHINE;
-    const frame = new Graphics()
-      .roundRect(-padding, -padding, MACHINE.width + padding * 2, MACHINE.height + padding * 2, 16)
-      .fill(0x24244a)
-      .stroke({ width: 4, color: 0xf5c542 });
+    this.drawFrame(false);
 
     this.reelSet = new ReelSet(gameConfig);
 
@@ -118,7 +118,11 @@ export class SlotGame {
     this.winPresenter = new WinPresenter(this.reelSet, gameConfig);
 
     // Всичко в machine е в координати спрямо горния ляв ъгъл на барабаните.
-    this.machine.addChild(frame, this.reelSet, this.winPresenter);
+    // Банерът е над всичко в машината, центриран върху барабаните.
+    this.banner = new FreeSpinsBanner(MACHINE.width - 80, 260);
+    this.banner.position.set(MACHINE.width / 2, MACHINE.height / 2);
+
+    this.machine.addChild(this.frame, this.reelSet, this.winPresenter, this.banner);
 
     this.title = new Text({
       text: 'LUCKY SEVENS',
@@ -129,17 +133,37 @@ export class SlotGame {
     this.root.addChild(this.title, this.machine);
   }
 
+  /** Рамката е златна в базовата игра и лилава по време на free spins. */
+  private drawFrame(freeSpins: boolean) {
+    const { padding } = MACHINE;
+    this.frame
+      .clear()
+      .roundRect(-padding, -padding, MACHINE.width + padding * 2, MACHINE.height + padding * 2, 16)
+      .fill(freeSpins ? 0x3a1450 : 0x24244a)
+      .stroke({ width: 4, color: freeSpins ? 0xff7ce5 : 0xf5c542 });
+  }
+
   /** Pixi слуша store-а. Не React, не машината: само данните. */
   private bindStore() {
     const { store } = this.deps;
     this.unsubscribers.push(
       store.subscribe(s => s.phase, phase => this.onPhase(phase), { fireImmediately: true }),
       store.subscribe(s => s.skipRequested, requested => requested && this.onSkipRequested()),
+      // Режимът (базова игра или free spins) е отделен абонамент от фазата.
+      store.subscribe(
+        s => s.freeSpins !== null,
+        inFree => {
+          this.drawFrame(inFree);
+          this.title.text = inFree ? 'FREE SPINS' : 'LUCKY SEVENS';
+        },
+        { fireImmediately: true },
+      ),
     );
   }
 
   private onPhase(phase: Phase) {
-    const { turbo, result, skipRequested } = this.deps.store.getState();
+    const { turbo, result, skipRequested, freeSpins } = this.deps.store.getState();
+    const speed = winSpeedFor(turbo);
 
     if (phase === 'spinning') {
       this.winPresenter.clear();
@@ -154,12 +178,25 @@ export class SlotGame {
       if (skipRequested) this.reelSet.quickStop();
     }
     if (phase === 'showWins') {
-      const { wins } = result!;
-      this.winPresenter.present(wins, winSpeedFor(turbo)).then(() => {
+      const { wins, scatter } = result!;
+      this.winPresenter.present(wins, scatter?.positions ?? [], speed).then(() => {
         if (this.destroyed) return;
         this.deps.send({ type: 'WINS_SHOWN' });
         // Рундът свърши, но линиите продължават да се показват, докато играчът не завърти пак.
-        this.winPresenter.loop(wins, winSpeedFor(turbo));
+        // Само ако машината наистина е в idle: във free spins следващият spin вече е тръгнал.
+        if (this.deps.store.getState().phase === 'idle') this.winPresenter.loop(wins, speed);
+      });
+    }
+    if (phase === 'fsIntro') {
+      this.winPresenter.clear();
+      this.banner.show('FREE SPINS', `x${freeSpins!.total}`, speed).then(() => {
+        if (!this.destroyed) this.deps.send({ type: 'FS_INTRO_DONE' });
+      });
+    }
+    if (phase === 'fsOutro') {
+      this.winPresenter.clear();
+      this.banner.show('ПЕЧАЛБА', formatMoney(freeSpins!.totalWin), speed).then(() => {
+        if (!this.destroyed) this.deps.send({ type: 'FS_OUTRO_DONE' });
       });
     }
   }
@@ -169,6 +206,7 @@ export class SlotGame {
     const { phase } = this.deps.store.getState();
     if (phase === 'stopping') this.reelSet.quickStop();
     if (phase === 'showWins') this.winPresenter.skip();
+    if (phase === 'fsIntro' || phase === 'fsOutro') this.banner.skip();
     // В 'spinning' още няма резултат: ще спрем бързо, когато дойде (виж onPhase('stopping')).
   }
 }

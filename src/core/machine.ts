@@ -2,7 +2,10 @@ import { gameConfig } from './config';
 import type { GameStore } from './store';
 import type { GameConfig, GameServer, Phase, SpinResult } from './types';
 
-/** Събития отвън: от React (SPIN, SET_BET, TOGGLE_TURBO) и от Pixi (LOAD_*, ASSETS_LOADED, REELS_STOPPED, WINS_SHOWN). */
+/**
+ * Събития отвън: от React (SPIN, SET_BET, TOGGLE_TURBO) и от Pixi
+ * (LOAD_PROGRESS, ASSETS_LOADED, REELS_STOPPED, WINS_SHOWN, FS_INTRO_DONE, FS_OUTRO_DONE).
+ */
 export type GameEvent =
   | { type: 'LOAD_PROGRESS'; progress: number }
   | { type: 'ASSETS_LOADED' }
@@ -10,7 +13,9 @@ export type GameEvent =
   | { type: 'SET_BET'; bet: number }
   | { type: 'TOGGLE_TURBO' }
   | { type: 'REELS_STOPPED' }
-  | { type: 'WINS_SHOWN' };
+  | { type: 'WINS_SHOWN' }
+  | { type: 'FS_INTRO_DONE' }
+  | { type: 'FS_OUTRO_DONE' };
 
 /** Вътрешни събития: отговорът на сървъра също минава през таблицата с преходи. */
 type InternalEvent =
@@ -67,25 +72,12 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
 
     idle: {
       SET_BET: ({ bet }) => {
+        // По време на free spins залогът е заключен (виж и SERVER_ERROR по-долу).
+        if (get().freeSpins) return;
         if (config.bets.includes(bet)) set({ bet });
       },
 
-      SPIN: () => {
-        const { bet, balance } = get();
-        // Клиентска проверка, за да не пращаме заявка, която знаем, че ще се провали.
-        // Сървърът пак проверява: клиентът не е източник на истина.
-        if (bet > balance) {
-          set({ error: 'INSUFFICIENT_FUNDS' });
-          return;
-        }
-        // Залогът се маха от показания баланс веднага, още преди сървърът да отговори.
-        set({ phase: 'spinning', balance: balance - bet, result: null, error: null, skipRequested: false });
-
-        server.spin(bet).then(
-          result => dispatch({ type: 'SERVER_RESULT', result }),
-          (err: unknown) => dispatch({ type: 'SERVER_ERROR', message: err instanceof Error ? err.message : String(err) }),
-        );
-      },
+      SPIN: () => startRound(),
     },
 
     spinning: {
@@ -96,27 +88,96 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
       SERVER_RESULT: ({ result }) => set({ phase: 'stopping', result }),
 
       SERVER_ERROR: ({ message }) => {
-        const { balance, bet } = get();
-        set({ phase: 'idle', balance: balance + bet, error: message });
+        const { balance, bet, freeSpins } = get();
+        // Free spin не е платен, затова няма какво да се връща. Оставаме във free spins:
+        // следващият SPIN от idle ще продължи оттам, където сме спрели.
+        set({ phase: 'idle', balance: freeSpins ? balance : balance + bet, error: message });
       },
     },
 
     stopping: {
       SPIN: () => set({ skipRequested: true }),
 
-      // Барабаните са спрели (казва го Pixi). Чак сега показваме новия баланс.
+      // Барабаните са спрели (казва го Pixi). Чак сега показваме новия баланс
+      // и новото състояние на free spins.
       // skipRequested се нулира: бързото спиране не трябва автоматично да прескочи и печалбите.
       REELS_STOPPED: () => {
         const result = get().result!;
-        set({ phase: result.totalWin > 0 ? 'showWins' : 'idle', balance: result.balance, skipRequested: false });
+        const inFree = get().freeSpins !== null;
+        set({ balance: result.balance, skipRequested: false, ...(inFree && { freeSpins: result.freeSpins }) });
+        // Има какво да се покаже: пари по линии или scatter-и (дори без пари).
+        if (result.totalWin > 0 || result.scatter) set({ phase: 'showWins' });
+        else afterRound();
       },
     },
 
     showWins: {
       SPIN: () => set({ skipRequested: true }),
-      WINS_SHOWN: () => set({ phase: 'idle' }),
+      WINS_SHOWN: () => afterRound(),
+    },
+
+    fsIntro: {
+      SPIN: () => set({ skipRequested: true }),
+      FS_INTRO_DONE: () => startRound(),
+    },
+
+    fsOutro: {
+      SPIN: () => set({ skipRequested: true }),
+      // result се изчиства: в idle "последната печалба" би бил само последният free spin,
+      // а общата сума вече е показана в outro-то.
+      FS_OUTRO_DONE: () => set({ phase: 'idle', freeSpins: null, result: null }),
     },
   };
+
+  /**
+   * Започва рунд. Ползват я бутонът (idle + SPIN) и автоматичните free spins.
+   * Единствената разлика: free spin не струва нищо.
+   */
+  function startRound() {
+    const { bet, balance, freeSpins } = get();
+    const free = freeSpins !== null;
+    // Клиентска проверка, за да не пращаме заявка, която знаем, че ще се провали.
+    // Сървърът пак проверява: клиентът не е източник на истина.
+    if (!free && bet > balance) {
+      set({ error: 'INSUFFICIENT_FUNDS' });
+      return;
+    }
+    // Залогът се маха от показания баланс веднага, още преди сървърът да отговори.
+    set({
+      phase: 'spinning',
+      balance: free ? balance : balance - bet,
+      result: null,
+      error: null,
+      skipRequested: false,
+    });
+
+    server.spin(bet).then(
+      result => dispatch({ type: 'SERVER_RESULT', result }),
+      (err: unknown) => dispatch({ type: 'SERVER_ERROR', message: err instanceof Error ? err.message : String(err) }),
+    );
+  }
+
+  /**
+   * Рундът е напълно приключил (и показан). Къде отиваме оттук?
+   *   базова игра, без тригер     → idle
+   *   базова игра, с тригер       → fsIntro
+   *   free spins, остават още     → следващият spin (автоматично)
+   *   free spins, това е последният → fsOutro
+   */
+  function afterRound() {
+    const result = get().result!;
+    const current = get().freeSpins;
+
+    if (!current && result.freeSpins) {
+      set({ phase: 'fsIntro', freeSpins: result.freeSpins, skipRequested: false });
+    } else if (current && current.remaining > 0) {
+      startRound();
+    } else if (current) {
+      set({ phase: 'fsOutro', skipRequested: false });
+    } else {
+      set({ phase: 'idle' });
+    }
+  }
 
   /** Събития, които важат във всяка фаза. Проверяват се преди таблицата на фазата. */
   const always: Handlers = {

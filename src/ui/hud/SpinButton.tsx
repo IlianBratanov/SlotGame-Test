@@ -11,7 +11,7 @@ type Mode = 'spin' | 'stop' | 'skip' | 'wait';
 function modeOf(s: GameState): Mode {
   if (s.phase === 'idle') return 'spin';
   if (s.skipRequested) return 'wait'; // вече е натиснат, няма какво повече да се ускори
-  return s.phase === 'showWins' ? 'skip' : 'stop';
+  return s.phase === 'showWins' || s.phase === 'fsIntro' || s.phase === 'fsOutro' ? 'skip' : 'stop';
 }
 
 const ICON: Record<Mode, string> = { spin: '⟳', stop: '■', skip: '»', wait: '…' };

@@ -1,12 +1,19 @@
+import type { GameState } from '../../core/store';
 import { useGame } from '../GameContext';
 import { AnimatedNumber } from './AnimatedNumber';
 
 /**
- * Показва печалбата от последния рунд. Selector-ът връща ЧИСЛО, а не result обекта:
- * така компонентът не се ре-рендерира, когато result се смени, но сумата остане същата.
+ * Показва печалбата от последния рунд, а по време на free spins натрупаната сума от сесията.
+ * Selector-ът връща ЧИСЛО, а не обект: компонентът се ре-рендерира само когато сумата се смени.
  */
+function shownWin(s: GameState): number {
+  if (s.freeSpins) return s.freeSpins.totalWin;
+  if (s.phase === 'showWins' || s.phase === 'idle') return s.result?.totalWin ?? 0;
+  return 0;
+}
+
 export function WinDisplay() {
-  const win = useGame(s => (s.phase === 'showWins' || s.phase === 'idle' ? (s.result?.totalWin ?? 0) : 0));
+  const win = useGame(shownWin);
   return (
     <div className={`hud-box hud-winbox ${win > 0 ? 'hud-win' : ''}`}>
       <div className="hud-label">Печалба</div>

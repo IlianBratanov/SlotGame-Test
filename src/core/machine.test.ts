@@ -8,10 +8,18 @@ import { scenarios } from '../services/fakeServer/scenarios';
 const LOSE = scenarios[0];
 const WIN = scenarios[1]; // Q x3 на средния ред
 
-function setup(opts: { scenarios?: number[][]; startBalance?: number; server?: GameServer } = {}) {
+function setup(
+  opts: { scenarios?: number[][]; freeSpinScenarios?: number[][]; startBalance?: number; server?: GameServer } = {},
+) {
   const store = createGameStore();
   const server =
-    opts.server ?? createFakeServer({ latencyMs: 0, scenarios: opts.scenarios ?? [LOSE], startBalance: opts.startBalance ?? 100 });
+    opts.server ??
+    createFakeServer({
+      latencyMs: 0,
+      scenarios: opts.scenarios ?? [LOSE],
+      freeSpinScenarios: opts.freeSpinScenarios,
+      startBalance: opts.startBalance ?? 100,
+    });
   const machine = createGameMachine({ store, server });
   /** Стартира играта така, както го прави истинското приложение: сървър + assets. */
   const ready = async () => {
@@ -252,6 +260,98 @@ describe('game machine', () => {
       machine.send({ type: 'ASSETS_LOADED' });
       await machine.start();
       expect(store.getState()).toMatchObject({ phase: 'loading', error: 'NETWORK' });
+    });
+  });
+
+  describe('free spins', () => {
+    const TRIGGER = scenarios[2]; // 3 x STAR
+
+    /** Изиграва един рунд докрай така, както би го направил view-то. */
+    async function playRound(machine: ReturnType<typeof setup>['machine'], store: ReturnType<typeof setup>['store']) {
+      await waitForPhase(store, 'stopping');
+      machine.send({ type: 'REELS_STOPPED' });
+      if (store.getState().phase === 'showWins') machine.send({ type: 'WINS_SHOWN' });
+    }
+
+    it('runs the whole free spins feature: trigger, intro, auto spins, outro, back to idle', async () => {
+      const { store, machine, ready } = setup({ scenarios: [TRIGGER, LOSE], freeSpinScenarios: [LOSE, WIN, LOSE] });
+      await ready();
+
+      // Тригер: scatter-ите се показват в showWins (без пари), после intro.
+      machine.send({ type: 'SPIN' });
+      await waitForPhase(store, 'stopping');
+      machine.send({ type: 'REELS_STOPPED' });
+      expect(store.getState().phase).toBe('showWins');
+      machine.send({ type: 'WINS_SHOWN' });
+      expect(store.getState()).toMatchObject({ phase: 'fsIntro', freeSpins: { remaining: 3, total: 3, totalWin: 0 } });
+      const balanceBefore = store.getState().balance;
+
+      // Intro → първият free spin тръгва сам и залогът НЕ се маха от баланса.
+      machine.send({ type: 'FS_INTRO_DONE' });
+      expect(store.getState().phase).toBe('spinning');
+      expect(store.getState().balance).toBe(balanceBefore);
+
+      await playRound(machine, store); // LOSE → следващият тръгва сам
+      expect(store.getState()).toMatchObject({ phase: 'spinning', freeSpins: { remaining: 2 } });
+
+      await playRound(machine, store); // WIN (Q x3 = 1)
+      expect(store.getState()).toMatchObject({ phase: 'spinning', freeSpins: { remaining: 1, totalWin: 1 } });
+
+      await playRound(machine, store); // LOSE, последен
+      expect(store.getState()).toMatchObject({ phase: 'fsOutro', freeSpins: { remaining: 0, totalWin: 1 } });
+      expect(store.getState().balance).toBe(balanceBefore + 1);
+
+      // След outro-то резултатът се изчиства: последният free spin не е "печалбата от рунда".
+      machine.send({ type: 'FS_OUTRO_DONE' });
+      expect(store.getState()).toMatchObject({ phase: 'idle', freeSpins: null, result: null });
+    });
+
+    it('SPIN during the intro or the outro asks the view to hurry', async () => {
+      const { store, machine, ready } = setup({ scenarios: [TRIGGER], freeSpinScenarios: [LOSE] });
+      await ready();
+      machine.send({ type: 'SPIN' });
+      await playRound(machine, store);
+      expect(store.getState().phase).toBe('fsIntro');
+      machine.send({ type: 'SPIN' });
+      expect(store.getState()).toMatchObject({ phase: 'fsIntro', skipRequested: true });
+    });
+
+    it('a quick stop before the trigger does not skip the intro', async () => {
+      const { store, machine, ready } = setup({ scenarios: [TRIGGER] });
+      await ready();
+      machine.send({ type: 'SPIN' });
+      machine.send({ type: 'SPIN' }); // бърз стоп
+      await playRound(machine, store);
+      expect(store.getState()).toMatchObject({ phase: 'fsIntro', skipRequested: false });
+    });
+
+    it('does not allow changing the bet during free spins', async () => {
+      const { store, machine, ready } = setup({ scenarios: [TRIGGER], freeSpinScenarios: [LOSE] });
+      await ready();
+      machine.send({ type: 'SPIN' });
+      await playRound(machine, store);
+      machine.send({ type: 'SET_BET', bet: 5 });
+      expect(store.getState().bet).toBe(1);
+    });
+
+    it('a server error during free spins goes to idle without refunding, and SPIN resumes them', async () => {
+      let calls = 0;
+      const real = createFakeServer({ latencyMs: 0, scenarios: [TRIGGER], freeSpinScenarios: [LOSE] });
+      const server: GameServer = {
+        init: () => real.init(),
+        spin: bet => (++calls === 2 ? Promise.reject(new Error('NETWORK')) : real.spin(bet)),
+      };
+      const { store, machine, ready } = setup({ server });
+      await ready();
+      machine.send({ type: 'SPIN' });
+      await playRound(machine, store);
+      const balance = store.getState().balance;
+      machine.send({ type: 'FS_INTRO_DONE' });
+      await waitForPhase(store, 'idle');
+      expect(store.getState()).toMatchObject({ balance, error: 'NETWORK', freeSpins: { remaining: 3 } });
+
+      machine.send({ type: 'SPIN' });
+      expect(store.getState()).toMatchObject({ phase: 'spinning', balance });
     });
   });
 });

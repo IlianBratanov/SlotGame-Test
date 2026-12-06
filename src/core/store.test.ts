@@ -14,6 +14,7 @@ describe('gameStore', () => {
       error: null,
       skipRequested: false,
       turbo: false,
+      freeSpins: null,
     });
   });
 

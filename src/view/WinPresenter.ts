@@ -1,7 +1,7 @@
 import { Container, Graphics, Text, type DestroyOptions } from 'pixi.js';
 import gsap from 'gsap';
 import { formatMoney } from '../core/format';
-import type { GameConfig, LineWin } from '../core/types';
+import type { GameConfig, LineWin, Position } from '../core/types';
 import type { ReelSet } from './ReelSet';
 import type { SymbolView } from './SymbolView';
 import { paylinePoints, uniquePositions } from './winMath';
@@ -37,8 +37,11 @@ export class WinPresenter extends Container {
     this.addChild(this.lines, this.amount);
   }
 
-  /** Пълната презентация. Изпълнява се, когато свърши или бъде прескочена. */
-  present(wins: LineWin[], speed = 1): Promise<void> {
+  /**
+   * Пълната презентация. Изпълнява се, когато свърши или бъде прескочена.
+   * scatters: позициите на scatter символите, ако има тригер. Те се показват първи.
+   */
+  present(wins: LineWin[], scatters: Position[] = [], speed = 1): Promise<void> {
     this.clear();
     return new Promise(resolve => {
       const tl = gsap.timeline({
@@ -47,8 +50,11 @@ export class WinPresenter extends Container {
           resolve();
         },
       });
-      this.addAllWinsStep(tl, wins);
-      wins.forEach(win => this.addLineStep(tl, win));
+      if (scatters.length > 0) this.addScatterStep(tl, scatters);
+      if (wins.length > 0) {
+        this.addAllWinsStep(tl, wins);
+        wins.forEach(win => this.addLineStep(tl, win));
+      }
       tl.timeScale(speed);
       this.timeline = tl;
       this.presenting = true;
@@ -89,6 +95,17 @@ export class WinPresenter extends Container {
   }
 
   // ---- стъпките на опашката ----
+
+  private addScatterStep(tl: gsap.core.Timeline, positions: Position[]) {
+    const symbols = positions.map(p => this.reelSet.symbolAt(p));
+    tl.call(() => {
+      this.spotlight(symbols);
+      this.lines.clear();
+      this.amount.visible = false;
+    });
+    this.pulse(tl, symbols, 4);
+    tl.to({}, { duration: 0.2 });
+  }
 
   private addAllWinsStep(tl: gsap.core.Timeline, wins: LineWin[]) {
     const symbols = uniquePositions(wins).map(p => this.reelSet.symbolAt(p));

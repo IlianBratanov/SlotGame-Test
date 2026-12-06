@@ -8,6 +8,7 @@ import barUrl from '../assets/symbols/bar.svg';
 import aUrl from '../assets/symbols/a.svg';
 import kUrl from '../assets/symbols/k.svg';
 import qUrl from '../assets/symbols/q.svg';
+import starUrl from '../assets/symbols/star.svg';
 
 /**
  * Manifest: ВСИЧКИ assets на играта, групирани в bundles.
@@ -25,6 +26,7 @@ const manifest: AssetsManifest = {
         { alias: 'symbol:A', src: aUrl },
         { alias: 'symbol:K', src: kUrl },
         { alias: 'symbol:Q', src: qUrl },
+        { alias: 'symbol:STAR', src: starUrl },
       ],
     },
   ],

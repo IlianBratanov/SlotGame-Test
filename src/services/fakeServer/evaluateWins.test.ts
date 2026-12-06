@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateWins } from './evaluateWins';
+import { evaluateWins, findScatters } from './evaluateWins';
 import { gameConfig } from '../../core/config';
 import type { SymbolId } from '../../core/types';
 
@@ -61,5 +61,34 @@ describe('evaluateWins', () => {
       [0, 'Q', 3],
       [1, 'BAR', 3],
     ]);
+  });
+});
+
+describe('scatter', () => {
+  it('never pays a line that starts with the scatter', () => {
+    const grid = gridFromRows(
+      ['A', 'K', 'BAR', 'BELL', 'A'],
+      ['STAR', 'STAR', 'STAR', 'K', 'A'],
+      ['K', 'A', 'BELL', 'BAR', 'K'],
+    );
+    expect(evaluateWins(grid, 1, gameConfig)).toEqual([]);
+  });
+
+  it('finds scatters anywhere on the screen when there are at least minCount', () => {
+    const grid = gridFromRows(
+      ['STAR', 'K', 'BAR', 'BELL', 'A'],
+      ['Q', 'Q', 'K', 'K', 'A'],
+      ['K', 'A', 'STAR', 'BAR', 'STAR'],
+    );
+    expect(findScatters(grid, gameConfig)).toEqual([[0, 0], [2, 2], [4, 2]]);
+  });
+
+  it('returns nothing for fewer than minCount scatters', () => {
+    const grid = gridFromRows(
+      ['STAR', 'K', 'BAR', 'BELL', 'A'],
+      ['Q', 'Q', 'K', 'K', 'A'],
+      ['K', 'A', 'STAR', 'BAR', 'Q'],
+    );
+    expect(findScatters(grid, gameConfig)).toEqual([]);
   });
 });

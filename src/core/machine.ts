@@ -1,5 +1,5 @@
 import { gameConfig } from './config';
-import type { GameStore } from './store';
+import type { GameState, GameStore } from './store';
 import type { GameConfig, GameServer, Phase, SpinResult } from './types';
 
 /**
@@ -9,6 +9,7 @@ import type { GameConfig, GameServer, Phase, SpinResult } from './types';
 export type GameEvent =
   | { type: 'LOAD_PROGRESS'; progress: number }
   | { type: 'ASSETS_LOADED' }
+  | { type: 'ASSETS_FAILED' }
   | { type: 'SPIN' }
   | { type: 'SET_BET'; bet: number }
   | { type: 'TOGGLE_TURBO' }
@@ -60,6 +61,9 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
         finishLoading();
       },
 
+      // Без assets играта не може да тръгне. Остава в loading, а preloader-ът показва грешката.
+      ASSETS_FAILED: () => set({ error: 'ASSETS_FAILED' }),
+
       SERVER_READY: ({ balance }) => {
         serverReady = true;
         set({ balance });
@@ -74,7 +78,8 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
       SET_BET: ({ bet }) => {
         // По време на free spins залогът е заключен (виж и SERVER_ERROR по-долу).
         if (get().freeSpins) return;
-        if (config.bets.includes(bet)) set({ bet });
+        // Новият залог може да е точно поправката на старата грешка (недостатъчен баланс).
+        if (config.bets.includes(bet)) set({ bet, error: null });
       },
 
       SPIN: () => startRound(),
@@ -104,10 +109,11 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
       REELS_STOPPED: () => {
         const result = get().result!;
         const inFree = get().freeSpins !== null;
-        set({ balance: result.balance, skipRequested: false, ...(inFree && { freeSpins: result.freeSpins }) });
+        const reveal = { balance: result.balance, skipRequested: false, ...(inFree && { freeSpins: result.freeSpins }) };
         // Има какво да се покаже: пари по линии или scatter-и (дори без пари).
-        if (result.totalWin > 0 || result.scatter) set({ phase: 'showWins' });
-        else afterRound();
+        // Балансът и фазата се сменят в ЕДИН set: Balance разчита на това, за да реши дали да брои.
+        if (result.totalWin > 0 || result.scatter) set({ ...reveal, phase: 'showWins' });
+        else afterRound(reveal);
       },
     },
 
@@ -164,18 +170,20 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
    *   free spins, остават още     → следващият spin (автоматично)
    *   free spins, това е последният → fsOutro
    */
-  function afterRound() {
+  function afterRound(reveal: Partial<GameState> = {}) {
     const result = get().result!;
-    const current = get().freeSpins;
+    // reveal (новият баланс и free spins) още не е записан, затова четем от него с предимство.
+    const current = 'freeSpins' in reveal ? reveal.freeSpins! : get().freeSpins;
 
     if (!current && result.freeSpins) {
-      set({ phase: 'fsIntro', freeSpins: result.freeSpins, skipRequested: false });
+      set({ ...reveal, phase: 'fsIntro', freeSpins: result.freeSpins, skipRequested: false });
     } else if (current && current.remaining > 0) {
+      set(reveal); // startRound чете баланса от store-а
       startRound();
     } else if (current) {
-      set({ phase: 'fsOutro', skipRequested: false });
+      set({ ...reveal, phase: 'fsOutro', skipRequested: false });
     } else {
-      set({ phase: 'idle' });
+      set({ ...reveal, phase: 'idle', skipRequested: false });
     }
   }
 

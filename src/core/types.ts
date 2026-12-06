@@ -19,6 +19,8 @@ export interface GameConfig {
   /** Scatter: minCount или повече където и да е на екрана → freeSpins безплатни завъртания. */
   scatter: { symbol: SymbolId; minCount: number; freeSpins: number };
   bets: number[];
+  /** Какво показват барабаните, преди да е изигран първият spin. */
+  initialStops: number[];
 }
 
 /** [reel, row] */

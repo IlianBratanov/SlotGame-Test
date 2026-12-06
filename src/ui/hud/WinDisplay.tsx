@@ -17,7 +17,14 @@ export function WinDisplay() {
   return (
     <div className={`hud-box hud-winbox ${win > 0 ? 'hud-win' : ''}`}>
       <div className="hud-label">Печалба</div>
-      <div className="hud-value">{win > 0 ? <AnimatedNumber value={win} /> : '—'}</div>
+      <div className="hud-value">
+        {/* AnimatedNumber остава монтиран и при 0. Ако го демонтираме, при следващата печалба
+            се монтира наново вече с крайната стойност и няма от какво да брои. */}
+        <span className="win-amount" hidden={win === 0}>
+          <AnimatedNumber value={win} />
+        </span>
+        {win === 0 && '—'}
+      </div>
     </div>
   );
 }

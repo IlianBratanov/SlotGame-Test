@@ -354,4 +354,44 @@ describe('game machine', () => {
       expect(store.getState()).toMatchObject({ phase: 'spinning', balance });
     });
   });
+
+  describe('review fixes', () => {
+    it('ends in idle with no pending skip after the wins were skipped', async () => {
+      const { store, machine, ready } = setup({ scenarios: [WIN] });
+      await ready();
+      machine.send({ type: 'SPIN' });
+      await waitForPhase(store, 'stopping');
+      machine.send({ type: 'REELS_STOPPED' });
+      machine.send({ type: 'SPIN' }); // skip
+      machine.send({ type: 'WINS_SHOWN' });
+      expect(store.getState()).toMatchObject({ phase: 'idle', skipRequested: false });
+    });
+
+    it('reveals the new balance and enters showWins in ONE store update', async () => {
+      const { store, machine, ready } = setup({ scenarios: [WIN] });
+      await ready();
+      machine.send({ type: 'SPIN' });
+      await waitForPhase(store, 'stopping');
+      const seen: Array<{ phase: string; balance: number }> = [];
+      store.subscribe(s => seen.push({ phase: s.phase, balance: s.balance }));
+      machine.send({ type: 'REELS_STOPPED' });
+      expect(seen).toEqual([{ phase: 'showWins', balance: 100 }]);
+    });
+
+    it('a valid SET_BET clears an old error', async () => {
+      const { store, machine, ready } = setup({ startBalance: 4 });
+      await ready();
+      machine.send({ type: 'SET_BET', bet: 5 });
+      machine.send({ type: 'SPIN' });
+      expect(store.getState().error).toBe('INSUFFICIENT_FUNDS');
+      machine.send({ type: 'SET_BET', bet: 2 });
+      expect(store.getState().error).toBeNull();
+    });
+
+    it('ASSETS_FAILED keeps the game in loading and stores an error', () => {
+      const { store, machine } = setup();
+      machine.send({ type: 'ASSETS_FAILED' });
+      expect(store.getState()).toMatchObject({ phase: 'loading', error: 'ASSETS_FAILED' });
+    });
+  });
 });

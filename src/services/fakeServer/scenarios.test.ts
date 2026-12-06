@@ -27,4 +27,8 @@ describe('hardcoded scenarios', () => {
   it('free spin scenarios produce the outcomes in their comments', () => {
     expect(freeSpinScenarios.map(summary)).toEqual([['L1:Kx4', 'L2:Ax3'], [], ['L0:Qx3']]);
   });
+
+  it('the initial screen from the config shows no win and no scatter', () => {
+    expect(summary(gameConfig.initialStops)).toEqual([]);
+  });
 });

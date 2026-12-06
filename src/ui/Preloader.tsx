@@ -14,7 +14,11 @@ export function Preloader() {
     <div className={`preloader ${loading ? '' : 'done'}`} aria-hidden={!loading}>
       <div className="preloader-title">LUCKY SEVENS</div>
       {error ? (
-        <div className="preloader-error">Няма връзка със сървъра. Опитай пак по-късно.</div>
+        <div className="preloader-error">
+          {error === 'ASSETS_FAILED'
+            ? 'Играта не успя да се зареди. Презареди страницата.'
+            : 'Няма връзка със сървъра. Опитай пак по-късно.'}
+        </div>
       ) : (
         <div className="preloader-bar">
           <div className="preloader-fill" style={{ transform: `scaleX(${progress})` }} />

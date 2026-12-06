@@ -29,4 +29,6 @@ export const gameConfig: GameConfig = {
   },
   scatter: { symbol: 'STAR', minCount: 3, freeSpins: 3 },
   bets: [1, 2, 5, 10],
+  // Началният екран: без печалба и без scatter (заковано в scenarios.test.ts).
+  initialStops: [3, 4, 1, 2, 6],
 };

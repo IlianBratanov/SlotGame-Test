@@ -12,7 +12,9 @@ export function GameCanvas() {
 
   useEffect(() => {
     const game = new SlotGame({ store, send: machine.send });
-    game.init(ref.current!);
+    // Очакваните грешки (assets) SlotGame ги докладва на машината сам. Тук хващаме
+    // неочакваните (например WebGL не е наличен), за да не останат "тихи".
+    game.init(ref.current!).catch(err => console.error('[GameCanvas] init failed', err));
     return () => game.destroy();
   }, [store, machine]);
 

@@ -38,6 +38,8 @@ export class SlotGame {
   private reelSet!: ReelSet;
   private winPresenter!: WinPresenter;
   private banner!: FreeSpinsBanner;
+  /** Stops, на които барабаните стоят в момента (последният показан резултат). */
+  private shownStops: number[] = gameConfig.initialStops;
 
   constructor(private readonly deps: SlotGameDeps) {}
 
@@ -64,10 +66,20 @@ export class SlotGame {
 
     // Зареждаме assets и докладваме прогреса на машината. React показва preloader-а
     // според phase/loadProgress в store-а: Pixi и React пак не се познават.
-    await loadStartupAssets(progress => this.deps.send({ type: 'LOAD_PROGRESS', progress }));
+    try {
+      await loadStartupAssets(progress => this.deps.send({ type: 'LOAD_PROGRESS', progress }));
+    } catch (err) {
+      console.error('[SlotGame] asset loading failed', err);
+      if (!this.destroyed) this.deps.send({ type: 'ASSETS_FAILED' });
+      return;
+    }
     if (this.destroyed) return;
 
     this.buildScene();
+    // Началният екран: последният резултат (ако SlotGame е пресъздаден по средата на играта)
+    // или началните stops от config-а.
+    this.shownStops = this.deps.store.getState().result?.stops ?? gameConfig.initialStops;
+    this.reelSet.showStops(this.shownStops);
 
     // Следим размера на контейнера, а не на прозореца.
     this.resizeObserver = new ResizeObserver(() => this.resizeTo(container));
@@ -147,7 +159,7 @@ export class SlotGame {
   private bindStore() {
     const { store } = this.deps;
     this.unsubscribers.push(
-      store.subscribe(s => s.phase, phase => this.onPhase(phase), { fireImmediately: true }),
+      store.subscribe(s => s.phase, (phase, prev) => this.onPhase(phase, prev), { fireImmediately: true }),
       store.subscribe(s => s.skipRequested, requested => requested && this.onSkipRequested()),
       // Режимът (базова игра или free spins) е отделен абонамент от фазата.
       store.subscribe(
@@ -161,7 +173,7 @@ export class SlotGame {
     );
   }
 
-  private onPhase(phase: Phase) {
+  private onPhase(phase: Phase, prev: Phase) {
     const { turbo, result, skipRequested, freeSpins } = this.deps.store.getState();
     const speed = winSpeedFor(turbo);
 
@@ -169,8 +181,15 @@ export class SlotGame {
       this.winPresenter.clear();
       this.reelSet.spin(timingFor(turbo));
     }
+    // Spin-ът е прекъснат (грешка от сървъра): резултат няма, затова връщаме барабаните
+    // там, където бяха. Машината вече е в idle, така че не пращаме нищо.
+    if (phase === 'idle' && prev === 'spinning') {
+      this.reelSet.stopAt(this.shownStops, timingFor(turbo));
+    }
     if (phase === 'stopping') {
-      this.reelSet.stopAt(result!.stops, timingFor(turbo)).then(() => {
+      const stops = result!.stops;
+      this.reelSet.stopAt(stops, timingFor(turbo)).then(() => {
+        this.shownStops = stops;
         // Ако играта е унищожена, докато барабаните са спирали, не казваме нищо на никого.
         if (!this.destroyed) this.deps.send({ type: 'REELS_STOPPED' });
       });

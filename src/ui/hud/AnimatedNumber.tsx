@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { formatMoney } from '../../core/format';
 
@@ -7,6 +7,10 @@ import { formatMoney } from '../../core/format';
  *
  * React се ре-рендерира ВЕДНЪЖ, когато value се смени. Междинните стойности (60 на секунда)
  * GSAP ги пише директно в DOM-а през ref, без React да участва.
+ *
+ * Затова React рендерира ПРАЗЕН <span> и никога не пише текста в него. Ако рендерираше
+ * {formatMoney(value)}, при всяка нова стойност DOM-ът първо щеше да покаже крайната сума,
+ * а чак после анимацията да тръгне от старата (мигване).
  */
 export function AnimatedNumber({
   value,
@@ -20,6 +24,11 @@ export function AnimatedNumber({
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const shown = useRef({ n: value });
+
+  // Първоначалният текст се пише преди браузърът да нарисува кадъра.
+  useLayoutEffect(() => {
+    ref.current!.textContent = formatMoney(shown.current.n);
+  }, []);
 
   useEffect(() => {
     const el = ref.current!;
@@ -39,5 +48,5 @@ export function AnimatedNumber({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, duration]);
 
-  return <span ref={ref}>{formatMoney(value)}</span>;
+  return <span ref={ref} />;
 }

@@ -8,8 +8,8 @@ import { TurboButton } from './TurboButton';
 import { WinDisplay } from './WinDisplay';
 import { HelpButton } from './HelpButton';
 
-// Всеки компонент се абонира САМ за своето парче. Hud не чете store-а и не подава props,
-// затова промяна на баланса не ре-рендерира бутона за залог.
+// Each component subscribes to its OWN slice. Hud doesn't read the store or pass props,
+// so a balance change doesn't re-render the bet button.
 export function Hud() {
   return (
     <div className="hud">
@@ -24,7 +24,7 @@ export function Hud() {
   );
 }
 
-/** По време на free spins залогът е заключен, затова на негово място стои броячът. */
+/** During free spins the bet is locked, so the counter stands in its place. */
 function BetOrFreeSpins() {
   const inFree = useGame(s => s.freeSpins !== null);
   return inFree ? <FreeSpinsCounter /> : <BetSelector />;

@@ -3,7 +3,7 @@ import { evaluateWins, findScatters } from './evaluateWins';
 import { gameConfig } from '../../core/config';
 import type { SymbolId } from '../../core/types';
 
-// grid е [reel][row]. Помощна функция: подаваме 3 реда, получаваме grid.
+// grid is [reel][row]. Helper: we pass 3 rows and get a grid back.
 function gridFromRows(top: SymbolId[], mid: SymbolId[], bot: SymbolId[]): SymbolId[][] {
   return top.map((_, reel) => [top[reel], mid[reel], bot[reel]]);
 }

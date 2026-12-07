@@ -1,11 +1,11 @@
 import type { GameConfig } from './types';
 
-// Цялото "описание" на играта е данни. Друга игра значи друг config, а кодът остава същият.
+// The whole "description" of the game is data. A different game means a different config; the code stays the same.
 export const gameConfig: GameConfig = {
   reels: 5,
   rows: 3,
   reelStrips: [
-    // STAR е добавена в КРАЯ на лентите 0, 2 и 4, за да не се изместят индексите на останалите.
+    // STAR is appended at the END of strips 0, 2 and 4 so the indices of the other symbols don't shift.
     ['Q', 'SEVEN', 'K', 'BELL', 'A', 'BAR', 'Q', 'K', 'A', 'BELL', 'STAR'],
     ['K', 'A', 'SEVEN', 'Q', 'BAR', 'BELL', 'K', 'Q', 'A', 'BAR'],
     ['A', 'Q', 'BELL', 'SEVEN', 'K', 'BAR', 'A', 'Q', 'K', 'BELL', 'STAR'],
@@ -13,11 +13,11 @@ export const gameConfig: GameConfig = {
     ['Q', 'BELL', 'A', 'K', 'SEVEN', 'BAR', 'K', 'A', 'Q', 'BELL', 'STAR'],
   ],
   paylines: [
-    [1, 1, 1, 1, 1], // 0: среден ред
-    [0, 0, 0, 0, 0], // 1: горен ред
-    [2, 2, 2, 2, 2], // 2: долен ред
+    [1, 1, 1, 1, 1], // 0: middle row
+    [0, 0, 0, 0, 0], // 1: top row
+    [2, 2, 2, 2, 2], // 2: bottom row
     [0, 1, 2, 1, 0], // 3: V
-    [2, 1, 0, 1, 2], // 4: обърнато V
+    [2, 1, 0, 1, 2], // 4: inverted V
   ],
   paytable: {
     Q: { 3: 1, 4: 2, 5: 5 },
@@ -29,6 +29,6 @@ export const gameConfig: GameConfig = {
   },
   scatter: { symbol: 'STAR', minCount: 3, freeSpins: 3 },
   bets: [1, 2, 5, 10],
-  // Началният екран: без печалба и без scatter (заковано в scenarios.test.ts).
+  // The initial screen: no win and no scatter (pinned in scenarios.test.ts).
   initialStops: [3, 4, 1, 2, 6],
 };

@@ -56,10 +56,10 @@ describe('fakeServer', () => {
 });
 
 describe('fakeServer free spins', () => {
-  // Звезди на барабани 0, 2 и 4 (индекс 10 в лентите им).
+  // Stars on reels 0, 2 and 4 (index 10 in their strips).
   const TRIGGER = [10, 0, 9, 0, 8];
   const LOSE = [5, 6, 4, 0, 1];
-  const Q3 = [5, 2, 0, 0, 0]; // Q x3 на средния ред: плаща 1 x залога
+  const Q3 = [5, 2, 0, 0, 0]; // Q x3 on the middle row: pays 1 x bet
 
   it('awards free spins on 3 scatters and takes the bet for the triggering spin', async () => {
     const server = createFakeServer({ startBalance: 100, latencyMs: 0, scenarios: [TRIGGER] });
@@ -79,21 +79,21 @@ describe('fakeServer free spins', () => {
     const trigger = await server.spin(2);
     const balanceAfterTrigger = trigger.balance;
 
-    // Залогът, който клиентът праща по време на free spins, се игнорира.
+    // The bet the client sends during free spins is ignored.
     const fs1 = await server.spin(10);
     expect(fs1.stops).toEqual(LOSE);
     expect(fs1.balance).toBe(balanceAfterTrigger);
     expect(fs1.freeSpins).toEqual({ remaining: 2, total: 3, totalWin: 0 });
 
     const fs2 = await server.spin(10);
-    expect(fs2.totalWin).toBe(2); // Q x3 с тригериращия залог 2
+    expect(fs2.totalWin).toBe(2); // Q x3 with the triggering bet of 2
     expect(fs2.balance).toBe(balanceAfterTrigger + 2);
     expect(fs2.freeSpins).toEqual({ remaining: 1, total: 3, totalWin: 2 });
 
     const fs3 = await server.spin(10);
     expect(fs3.freeSpins).toEqual({ remaining: 0, total: 3, totalWin: 2 });
 
-    // Обратно в базовата игра: следващият базов сценарий и залогът се плаща.
+    // Back in the base game: the next base scenario, and the bet is paid.
     const base = await server.spin(1);
     expect(base.stops).toEqual(LOSE);
     expect(base.freeSpins).toBeNull();

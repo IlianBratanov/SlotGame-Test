@@ -6,11 +6,11 @@ import { freeSpinScenarios as defaultFreeSpinScenarios, scenarios as defaultScen
 
 export interface FakeServerOptions {
   startBalance?: number;
-  /** Сценарии за базовата игра. */
+  /** Scenarios for the base game. */
   scenarios?: number[][];
-  /** Сценарии за free spins (отделна "лента" резултати). */
+  /** Scenarios for free spins (a separate "strip" of results). */
   freeSpinScenarios?: number[][];
-  /** Изкуствено забавяне, за да прилича на мрежа. В тестовете е 0. */
+  /** Artificial delay to feel like a network. 0 in tests. */
   latencyMs?: number;
 }
 
@@ -22,12 +22,12 @@ export function createFakeServer(options: FakeServerOptions = {}): GameServer {
     latencyMs = 400,
   } = options;
 
-  // Състоянието е "на сървъра": клиентът не може да промени баланса,
-  // нито да реши колко free spins има.
+  // The state is "on the server": the client can't change the balance
+  // or decide how many free spins there are.
   let balance = startBalance;
   let next = 0;
   let nextFree = 0;
-  /** null = базова игра. Иначе: текущата free spins сесия и залогът, с който е започнала. */
+  /** null = base game. Otherwise: the current free spins session and the bet it started with. */
   let free: (FreeSpinsState & { bet: number }) | null = null;
 
   const delay = <T>(value: T) => new Promise<T>(resolve => setTimeout(() => resolve(value), latencyMs));
@@ -41,7 +41,7 @@ export function createFakeServer(options: FakeServerOptions = {}): GameServer {
       let stops: number[];
 
       if (free) {
-        // Free spin: залогът от клиента се игнорира, плаща се със залога от тригера.
+        // Free spin: the client's bet is ignored; it's paid with the trigger bet.
         bet = free.bet;
         free.remaining -= 1;
         stops = freeSpinScenarios[nextFree];
@@ -60,7 +60,7 @@ export function createFakeServer(options: FakeServerOptions = {}): GameServer {
       const totalWin = wins.reduce((sum, w) => sum + w.amount, 0);
       balance += totalWin;
 
-      // Scatter: тригер (в базовата игра) или ретригер (по време на free spins).
+      // Scatter: a trigger (in the base game) or a retrigger (during free spins).
       const scatterPositions = findScatters(grid, gameConfig);
       const awarded = scatterPositions.length > 0 ? gameConfig.scatter.freeSpins : 0;
       if (awarded > 0) {
@@ -71,7 +71,7 @@ export function createFakeServer(options: FakeServerOptions = {}): GameServer {
       if (inFree && free) free.totalWin += totalWin;
 
       const freeSpins = free ? { remaining: free.remaining, total: free.total, totalWin: free.totalWin } : null;
-      // Последният free spin връща финалното състояние, а сървърът се връща в базова игра.
+      // The last free spin returns the final state, and the server goes back to the base game.
       if (free && free.remaining === 0) free = null;
 
       return delay({

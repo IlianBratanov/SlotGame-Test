@@ -6,7 +6,7 @@ import type { GameServer } from './types';
 import { scenarios } from '../services/fakeServer/scenarios';
 
 const LOSE = scenarios[0];
-const WIN = scenarios[1]; // Q x3 на средния ред
+const WIN = scenarios[1]; // Q x3 on the middle row
 
 function setup(
   opts: { scenarios?: number[][]; freeSpinScenarios?: number[][]; startBalance?: number; server?: GameServer } = {},
@@ -21,7 +21,7 @@ function setup(
       startBalance: opts.startBalance ?? 100,
     });
   const machine = createGameMachine({ store, server });
-  /** Стартира играта така, както го прави истинското приложение: сървър + assets. */
+  /** Starts the game the same way the real app does: server + assets. */
   const ready = async () => {
     await machine.start();
     machine.send({ type: 'ASSETS_LOADED' });
@@ -29,7 +29,7 @@ function setup(
   return { store, server, machine, ready };
 }
 
-/** Чака, докато store-ът стигне фазата (сървърът е асинхронен). */
+/** Waits until the store reaches the phase (the server is async). */
 const waitForPhase = (store: ReturnType<typeof createGameStore>, phase: string) =>
   vi.waitFor(() => expect(store.getState().phase).toBe(phase));
 
@@ -266,7 +266,7 @@ describe('game machine', () => {
   describe('free spins', () => {
     const TRIGGER = scenarios[2]; // 3 x STAR
 
-    /** Изиграва един рунд докрай така, както би го направил view-то. */
+    /** Plays one round to the end, the way the view would. */
     async function playRound(machine: ReturnType<typeof setup>['machine'], store: ReturnType<typeof setup>['store']) {
       await waitForPhase(store, 'stopping');
       machine.send({ type: 'REELS_STOPPED' });
@@ -277,7 +277,7 @@ describe('game machine', () => {
       const { store, machine, ready } = setup({ scenarios: [TRIGGER, LOSE], freeSpinScenarios: [LOSE, WIN, LOSE] });
       await ready();
 
-      // Тригер: scatter-ите се показват в showWins (без пари), после intro.
+      // Trigger: the scatters are shown in showWins (no money), then the intro.
       machine.send({ type: 'SPIN' });
       await waitForPhase(store, 'stopping');
       machine.send({ type: 'REELS_STOPPED' });
@@ -286,22 +286,22 @@ describe('game machine', () => {
       expect(store.getState()).toMatchObject({ phase: 'fsIntro', freeSpins: { remaining: 3, total: 3, totalWin: 0 } });
       const balanceBefore = store.getState().balance;
 
-      // Intro → първият free spin тръгва сам и залогът НЕ се маха от баланса.
+      // Intro → the first free spin starts on its own and the bet is NOT taken from the balance.
       machine.send({ type: 'FS_INTRO_DONE' });
       expect(store.getState().phase).toBe('spinning');
       expect(store.getState().balance).toBe(balanceBefore);
 
-      await playRound(machine, store); // LOSE → следващият тръгва сам
+      await playRound(machine, store); // LOSE → the next one starts on its own
       expect(store.getState()).toMatchObject({ phase: 'spinning', freeSpins: { remaining: 2 } });
 
       await playRound(machine, store); // WIN (Q x3 = 1)
       expect(store.getState()).toMatchObject({ phase: 'spinning', freeSpins: { remaining: 1, totalWin: 1 } });
 
-      await playRound(machine, store); // LOSE, последен
+      await playRound(machine, store); // LOSE, the last one
       expect(store.getState()).toMatchObject({ phase: 'fsOutro', freeSpins: { remaining: 0, totalWin: 1 } });
       expect(store.getState().balance).toBe(balanceBefore + 1);
 
-      // След outro-то резултатът се изчиства: последният free spin не е "печалбата от рунда".
+      // After the outro the result is cleared: the last free spin is not "the round's win".
       machine.send({ type: 'FS_OUTRO_DONE' });
       expect(store.getState()).toMatchObject({ phase: 'idle', freeSpins: null, result: null });
     });
@@ -320,7 +320,7 @@ describe('game machine', () => {
       const { store, machine, ready } = setup({ scenarios: [TRIGGER] });
       await ready();
       machine.send({ type: 'SPIN' });
-      machine.send({ type: 'SPIN' }); // бърз стоп
+      machine.send({ type: 'SPIN' }); // quick stop
       await playRound(machine, store);
       expect(store.getState()).toMatchObject({ phase: 'fsIntro', skipRequested: false });
     });

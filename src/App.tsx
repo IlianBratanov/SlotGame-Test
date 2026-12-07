@@ -3,9 +3,9 @@ import { HelpPage } from './ui/HelpPage';
 import { Hud } from './ui/hud/Hud';
 import { Preloader } from './ui/Preloader';
 
-// App е само "рамката": GameCanvas (Pixi) и HUD (React) стоят един до друг
-// и не знаят един за друг. Preloader-ът е отгоре, докато играта се зарежда.
-// App не съдържа игрова логика.
+// App is just the "frame": GameCanvas (Pixi) and the HUD (React) sit side by side
+// and don't know about each other. The Preloader is on top while the game is loading.
+// App contains no game logic.
 export function App() {
   return (
     <div className="app">

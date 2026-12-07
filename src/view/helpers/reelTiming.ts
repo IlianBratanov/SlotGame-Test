@@ -1,22 +1,22 @@
-// Всички "усещания" на въртенето на едно място. Тук се настройва играта, без да се пипа логиката.
-// Turbo и бързият стоп не са отделен код, а просто друг набор от същите числа.
+// All the "feel" of the spin in one place. The game is tuned here without touching the logic.
+// Turbo and quick stop aren't separate code, just another set of the same numbers.
 
 export interface ReelTiming {
-  /** Скорост на въртене, в клетки за секунда. */
+  /** Spin speed, in cells per second. */
   speed: number;
-  /** Колко нагоре "дръпва" барабанът, преди да тръгне (в клетки). */
+  /** How far up the reel "pulls" before starting (in cells). */
   windUp: number;
   windUpDuration: number;
-  /** Закъснение между тръгването на съседни барабани (сек). */
+  /** Delay between neighbouring reels starting (sec). */
   startStagger: number;
-  /** Закъснение между спирането на съседни барабани (сек). */
+  /** Delay between neighbouring reels stopping (sec). */
   stopStagger: number;
-  /** Минимум клетки, които барабанът изминава след заповедта за спиране. */
+  /** Minimum cells the reel travels after the stop command. */
   minTravel: number;
-  /** Колко подминава целта, преди да се върне (в клетки). */
+  /** How far it overshoots the target before coming back (in cells). */
   bounce: number;
   bounceDuration: number;
-  /** Минимално време на въртене, дори ако сървърът отговори веднага (сек). */
+  /** Minimum spin time, even if the server responds immediately (sec). */
   minSpinTime: number;
 }
 
@@ -44,7 +44,7 @@ export const TURBO_TIMING: ReelTiming = {
   minSpinTime: 0.25,
 };
 
-/** Бърз стоп (slam stop): всички барабани спират веднага, с къс bounce. */
+/** Quick stop (slam stop): all reels stop immediately, with a short bounce. */
 export const QUICK_STOP_TIMING: ReelTiming = {
   ...TURBO_TIMING,
   speed: 30,
@@ -55,5 +55,5 @@ export const QUICK_STOP_TIMING: ReelTiming = {
 
 export const timingFor = (turbo: boolean) => (turbo ? TURBO_TIMING : NORMAL_TIMING);
 
-/** Колко по-бързо върви презентацията на печалбите в turbo. */
+/** How much faster the win presentation runs in turbo. */
 export const winSpeedFor = (turbo: boolean) => (turbo ? 2 : 1);

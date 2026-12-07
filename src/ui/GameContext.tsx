@@ -3,8 +3,8 @@ import { useStore } from 'zustand';
 import type { GameMachine } from '../core/machine';
 import type { GameState, GameStore } from '../core/store';
 
-// Store-ът и машината се създават ИЗВЪН React (в main.tsx) и се подават надолу през Context.
-// React не ги притежава: от store-а чете, а на машината праща събития.
+// The store and the machine are created OUTSIDE React (in main.tsx) and passed down via Context.
+// React doesn't own them: it reads from the store and sends events to the machine.
 interface GameContextValue {
   store: GameStore;
   machine: GameMachine;
@@ -17,8 +17,8 @@ export function GameProvider({ store, machine, children }: GameContextValue & { 
 }
 
 /**
- * Суровият достъп до store и machine. Трябва САМО на моста GameCanvas, за да ги подаде на Pixi.
- * Обикновените UI компоненти ползват useGame и useSend.
+  * Raw access to the store and machine. ONLY the GameCanvas bridge needs it, to hand them to Pixi.
+  * Regular UI components use useGame and useSend.
  */
 export function useGameServices() {
   const ctx = useContext(GameContext);
@@ -27,8 +27,8 @@ export function useGameServices() {
 }
 
 /**
- * Абонамент за ЕДНО парче от state-а. Компонентът се ре-рендерира само когато
- * стойността, върната от selector-а, се промени.
+  * Subscription to ONE slice of the state. The component re-renders only when
+  * the value returned by the selector changes.
  *
  *   const balance = useGame(s => s.balance);
  */
@@ -36,7 +36,7 @@ export function useGame<T>(selector: (state: GameState) => T): T {
   return useStore(useGameServices().store, selector);
 }
 
-/** Функцията, с която UI-ът праща събития. Това е единственото, което React може да "прави". */
+/** The function the UI uses to send events. It's the only thing React can "do". */
 export function useSend() {
   return useGameServices().machine.send;
 }

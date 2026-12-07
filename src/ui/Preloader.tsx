@@ -1,9 +1,9 @@
 import { useGame } from './GameContext';
 
 /**
- * Покрива играта, докато фазата е loading. Прогресът идва от Pixi през машината:
+  * Covers the game while the phase is loading. Progress comes from Pixi via the machine:
  *   Pixi --LOAD_PROGRESS--> machine --setState--> store --useGame--> Preloader
- * Preloader-ът не знае, че Pixi съществува.
+  * The Preloader doesn't know Pixi exists.
  */
 export function Preloader() {
   const loading = useGame(s => s.phase === 'loading');

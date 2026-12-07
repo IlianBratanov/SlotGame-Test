@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   test: {
-    // Core-ът е чист TS, затова тестовете вървят в Node, без браузър.
+    // The core is pure TS, so tests run in Node, without a browser.
     environment: 'node',
   },
 });

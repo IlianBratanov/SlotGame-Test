@@ -9,13 +9,13 @@ import { paylinePoints, uniquePositions } from './helpers/winMath';
 const LINE_COLORS = [0xf5c542, 0xff5d8f, 0x4cc9f0, 0x80ed99, 0xc77dff];
 
 /**
- * Показва печалбите като ОПАШКА от стъпки. Опашката е GSAP timeline:
- *   1. всички печеливши символи и линии заедно;
- *   2. всяка линия поотделно, със сумата ѝ;
- *   3. край → Promise-ът се изпълнява.
- * После, докато играчът не натисне SPIN, линиите се въртят в цикъл (loop).
+  * Shows the wins as a QUEUE of steps. The queue is a GSAP timeline:
+  *   1. all winning symbols and lines together;
+  *   2. each line on its own, with its amount;
+  *   3. end → the Promise resolves.
+  * Then, until the player presses SPIN, the lines cycle in a loop.
  *
- * Не знае за store-а и за машината. SlotGame му казва какво да покаже и чака Promise-а.
+  * Doesn't know about the store or the machine. SlotGame tells it what to show and awaits the Promise.
  */
 export class WinPresenter extends Container {
   private readonly lines = new Graphics();
@@ -24,7 +24,7 @@ export class WinPresenter extends Container {
     style: { fill: 0xffffff, fontSize: 40, fontWeight: '900', stroke: { color: 0x14142b, width: 8 } },
   });
   private timeline: gsap.core.Timeline | null = null;
-  /** true по време на present(), false по време на loop(). Само present() може да се прескочи. */
+  /** true during present(), false during loop(). Only present() can be skipped. */
   private presenting = false;
 
   constructor(
@@ -38,8 +38,8 @@ export class WinPresenter extends Container {
   }
 
   /**
-   * Пълната презентация. Изпълнява се, когато свърши или бъде прескочена.
-   * scatters: позициите на scatter символите, ако има тригер. Те се показват първи.
+    * The full presentation. Resolves when it finishes or is skipped.
+    * scatters: positions of the scatter symbols if there is a trigger. They are shown first.
    */
   present(wins: LineWin[], scatters: Position[] = [], speed = 1): Promise<void> {
     this.clear();
@@ -61,12 +61,12 @@ export class WinPresenter extends Container {
     });
   }
 
-  /** Прескача до края на present(). Promise-ът му се изпълнява веднага. */
+  /** Skips to the end of present(). Its Promise resolves immediately. */
   skip() {
     if (this.presenting) this.timeline?.progress(1);
   }
 
-  /** Безкраен цикъл по линиите, докато не се извика clear(). */
+  /** Infinite loop over the lines until clear() is called. */
   loop(wins: LineWin[], speed = 1) {
     this.clear();
     if (wins.length === 0) return;
@@ -76,7 +76,7 @@ export class WinPresenter extends Container {
     this.timeline = tl;
   }
 
-  /** Спира всичко и връща символите в нормален вид. */
+  /** Stops everything and returns the symbols to their normal look. */
   clear() {
     this.timeline?.kill();
     this.timeline = null;
@@ -94,7 +94,7 @@ export class WinPresenter extends Container {
     super.destroy(options);
   }
 
-  // ---- стъпките на опашката ----
+  // ---- queue steps ----
 
   private addScatterStep(tl: gsap.core.Timeline, positions: Position[]) {
     const symbols = positions.map(p => this.reelSet.symbolAt(p));
@@ -131,9 +131,9 @@ export class WinPresenter extends Container {
     tl.to({}, { duration: 0.5 });
   }
 
-  // ---- визуални помощници ----
+  // ---- visual helpers ----
 
-  /** Печелившите на 100%, останалите затъмнени. */
+  /** Winners at 100%, the rest dimmed. */
   private spotlight(winning: SymbolView[]) {
     const set = new Set(winning);
     this.reelSet.visibleSymbols().forEach(s => {
@@ -157,7 +157,7 @@ export class WinPresenter extends Container {
   }
 
   private showAmount(win: LineWin) {
-    // Сумата стои върху последния печеливш символ на линията.
+    // The amount sits on the last winning symbol of the line.
     const points = paylinePoints(this.config.paylines[win.lineIndex]);
     const p = points[win.count - 1];
     this.amount.text = formatMoney(win.amount);

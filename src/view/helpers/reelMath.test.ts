@@ -49,7 +49,7 @@ describe('reelWindow', () => {
 });
 
 describe('stopTarget', () => {
-  // Барабанът се върти "надолу": символите слизат, а позицията намалява.
+  // The reel spins "down": symbols move down and the position decreases.
   it('finds the nearest position below current - minTravel that lands on the stop', () => {
     expect(stopTarget(10, 3, 10, 4)).toBe(3);
     expect(stopTarget(2.5, 3, 10, 4)).toBe(-7);

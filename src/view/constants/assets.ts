@@ -1,7 +1,7 @@
 import { Assets, type AssetsManifest, type Texture } from 'pixi.js';
 import type { SymbolId } from '../../core/types';
-// Vite превръща тези импорти в URL-и с хеш в името (seven-a1b2c3.svg): кешът се чупи сам
-// при промяна, а липсващ файл е грешка при build, не в runtime.
+// Vite turns these imports into URLs with a hash in the name (seven-a1b2c3.svg): the cache busts itself
+// on change, and a missing file is a build error, not a runtime one.
 import sevenUrl from '../../assets/symbols/seven.svg';
 import bellUrl from '../../assets/symbols/bell.svg';
 import barUrl from '../../assets/symbols/bar.svg';
@@ -11,9 +11,9 @@ import qUrl from '../../assets/symbols/q.svg';
 import starUrl from '../../assets/symbols/star.svg';
 
 /**
- * Manifest: ВСИЧКИ assets на играта, групирани в bundles.
- * Bundle е група, която се зарежда заедно. Сега имаме само "symbols", но в истинска игра
- * би имало "ui", "bigwin", "freespins"... и бонус bundle-ите се зареждат чак когато потрябват.
+  * Manifest: ALL of the game's assets, grouped into bundles.
+  * A bundle is a group that loads together. For now we only have "symbols", but a real game
+  * would have "ui", "bigwin", "freespins"... and the bonus bundles load only when needed.
  */
 const manifest: AssetsManifest = {
   bundles: [
@@ -32,18 +32,18 @@ const manifest: AssetsManifest = {
   ],
 };
 
-// Assets е глобален singleton на Pixi и init() може да се извика само веднъж.
-// В dev StrictMode създава SlotGame два пъти, затова пазим Promise-а.
+// Assets is a global Pixi singleton and init() can be called only once.
+// In dev, StrictMode creates SlotGame twice, so we keep the Promise.
 let initOnce: Promise<void> | null = null;
 
-/** Зарежда всичко нужно за старта. onProgress получава 0..1. */
+/** Loads everything needed for startup. onProgress receives 0..1. */
 export async function loadStartupAssets(onProgress: (progress: number) => void) {
   initOnce ??= Assets.init({ manifest });
   await initOnce;
   await Assets.loadBundle('symbols', onProgress);
 }
 
-/** Текстурата на символ. Вика се само след loadStartupAssets(). */
+/** A symbol's texture. Call only after loadStartupAssets(). */
 export function symbolTexture(id: SymbolId): Texture {
   return Assets.get<Texture>(`symbol:${id}`);
 }

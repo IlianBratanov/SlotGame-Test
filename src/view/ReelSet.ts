@@ -6,7 +6,7 @@ import { Reel } from './Reel';
 import type { ReelTiming } from './helpers/reelTiming';
 import type { SymbolView } from './SymbolView';
 
-/** Всички барабани заедно. Останалата част от view-то говори с ReelSet, не с отделните Reel-ове. */
+/** All reels together. The rest of the view talks to ReelSet, not to individual Reels. */
 export class ReelSet extends Container {
   readonly reels: Reel[];
   private readonly rows: number;
@@ -23,24 +23,24 @@ export class ReelSet extends Container {
     });
   }
 
-  /** Всички барабани тръгват един след друг. */
+  /** All reels start one after another. */
   spin(t: ReelTiming) {
     this.spinStartedAt = gsap.ticker.time;
     this.reels.forEach((reel, i) => reel.spin(i * t.startStagger, t));
   }
 
   /**
-   * Спира барабаните един след друг на stops от сървъра.
-   * Promise-ът се изпълнява, когато и последният е спрял.
+    * Stops the reels one after another on the server's stops.
+    * The Promise resolves when the last one has stopped.
    */
   async stopAt(stops: number[], t: ReelTiming): Promise<void> {
-    // Ако сървърът е отговорил много бързо, барабаните все пак се въртят поне minSpinTime.
+    // If the server responded very quickly, the reels still spin for at least minSpinTime.
     const elapsed = gsap.ticker.time - this.spinStartedAt;
     const wait = Math.max(0, t.minSpinTime - elapsed);
     await Promise.all(this.reels.map((reel, i) => reel.stopAt(stops[i], wait + i * t.stopStagger, t)));
   }
 
-  /** Бърз стоп на всички барабани. Promise-ът от stopAt() се изпълнява по-рано. */
+  /** Quick stop on all reels. The Promise from stopAt() resolves earlier. */
   quickStop() {
     this.reels.forEach(reel => reel.slam());
   }
@@ -53,7 +53,7 @@ export class ReelSet extends Container {
     return this.reels[reel].symbolAt(row);
   }
 
-  /** Всички видими символи, например за затъмняване на непечелившите. */
+  /** All visible symbols, e.g. for dimming the non-winning ones. */
   visibleSymbols(): SymbolView[] {
     return this.reels.flatMap(reel => Array.from({ length: this.rows }, (_, row) => reel.symbolAt(row)));
   }

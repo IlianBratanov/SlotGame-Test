@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { freeSpinNumber } from './freeSpinNumber';
 import type { Phase } from '../../core/types';
 
-// total = 3. remaining е стойността от сървъра, която машината копира при REELS_STOPPED.
+// total = 3. remaining is the server value the machine copies on REELS_STOPPED.
 const at = (phase: Phase, remaining: number) => freeSpinNumber(phase, { remaining, total: 3, totalWin: 0 });
 
 describe('freeSpinNumber', () => {
@@ -11,7 +11,7 @@ describe('freeSpinNumber', () => {
   });
 
   it('shows the same number while a spin runs and while its wins are shown', () => {
-    // spin 1: преди REELS_STOPPED remaining е още 3, след това е 2
+    // spin 1: before REELS_STOPPED remaining is still 3, after it it's 2
     expect(at('spinning', 3)).toBe(1);
     expect(at('stopping', 3)).toBe(1);
     expect(at('showWins', 2)).toBe(1);

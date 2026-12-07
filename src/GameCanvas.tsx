@@ -3,8 +3,8 @@ import { useGameServices } from './ui/GameContext';
 import { SlotGame } from './view/SlotGame';
 
 /**
- * Мостът. Единственото място, където React "докосва" Pixi.
- * React дава само <div>. Всичко вътре в него е на Pixi.
+  * The bridge. The only place where React "touches" Pixi.
+  * React provides only a <div>. Everything inside it belongs to Pixi.
  */
 export function GameCanvas() {
   const ref = useRef<HTMLDivElement>(null);
@@ -12,8 +12,8 @@ export function GameCanvas() {
 
   useEffect(() => {
     const game = new SlotGame({ store, send: machine.send });
-    // Очакваните грешки (assets) SlotGame ги докладва на машината сам. Тук хващаме
-    // неочакваните (например WebGL не е наличен), за да не останат "тихи".
+    // Expected errors (assets) are reported to the machine by SlotGame itself. Here we catch
+    // the unexpected ones (e.g. WebGL is not available) so they don't stay "silent".
     game.init(ref.current!).catch(err => console.error('[GameCanvas] init failed', err));
     return () => game.destroy();
   }, [store, machine]);

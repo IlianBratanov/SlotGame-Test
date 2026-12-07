@@ -1,6 +1,6 @@
 import { useGame } from '../GameContext';
 
-// Кодовете идват от машината и сървъра. Текстовете за играча са грижа на UI-а.
+// The codes come from the machine and the server. The texts for the player are the UI's concern.
 const MESSAGES: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'Недостатъчен баланс за този залог.',
   INVALID_BET: 'Невалиден залог.',

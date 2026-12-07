@@ -10,8 +10,8 @@ export function BetSelector() {
   const { bets } = gameConfig;
   const i = bets.indexOf(bet);
 
-  // disabled е само визуална подсказка. Ако някой го заобиколи, машината пак ще
-  // игнорира SET_BET извън idle. Защитата е там, не тук.
+  // disabled is only a visual hint. If someone bypasses it, the machine still
+  // ignores SET_BET outside idle. The protection is there, not here.
   return (
     <div className="hud-box hud-betbox">
       <div className="hud-label">Залог</div>

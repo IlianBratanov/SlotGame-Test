@@ -3,26 +3,26 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { gameConfig } from './config';
 import type { FreeSpinsState, Phase, SpinResult } from './types';
 
-// Store-ът е само ДАННИ. Няма actions като spin() или setBet(): решенията ги взима
-// state machine-ът, а store-ът пази резултата от тях.
+// The store is DATA only. There are no actions like spin() or setBet(): decisions are made
+// by the state machine, and the store keeps their result.
 export interface GameState {
   phase: Phase;
-  /** 0..1, докато фазата е loading. Пише го машината, а го подава Pixi (LOAD_PROGRESS). */
+  /** 0..1 while the phase is loading. Written by the machine, supplied by Pixi (LOAD_PROGRESS). */
   loadProgress: number;
   balance: number;
   bet: number;
-  /** Последният отговор от сървъра. Pixi го ползва, за да спре барабаните на верните места. */
+  /** The last response from the server. Pixi uses it to stop the reels in the right places. */
   result: SpinResult | null;
   error: string | null;
   /**
-   * Играчът е натиснал SPIN, докато рундът тече: "побързай".
-   * Машината само го записва. View-то решава какво значи в текущата фаза:
-   * в spinning/stopping спира барабаните бързо, в showWins прескача презентацията.
+    * The player pressed SPIN while the round is running: "hurry up".
+    * The machine only records it. The view decides what it means in the current phase:
+    * in spinning/stopping it stops the reels quickly, in showWins it skips the presentation.
    */
   skipRequested: boolean;
-  /** По-бързи анимации за всички следващи рундове. */
+  /** Faster animations for all following rounds. */
   turbo: boolean;
-  /** null = базова игра. Иначе сме във free spins и това е състоянието им (каквото е ПОКАЗАНО). */
+  /** null = base game. Otherwise we're in free spins and this is their state (as SHOWN). */
   freeSpins: FreeSpinsState | null;
 }
 
@@ -39,10 +39,10 @@ const defaults: GameState = {
 };
 
 /**
- * Vanilla store: не зависи от React. Различните слоеве го ползват по различен начин:
- * - React чете през useStore(store, selector);
- * - Pixi слуша през store.subscribe(selector, listener);
- * - FSM-ът чете и пише през getState() и setState().
+  * Vanilla store: doesn't depend on React. Each layer uses it differently:
+  * - React reads via useStore(store, selector);
+  * - Pixi listens via store.subscribe(selector, listener);
+  * - the FSM reads and writes via getState() and setState().
  */
 export function createGameStore(initial: Partial<GameState> = {}) {
   return createStore<GameState>()(subscribeWithSelector(() => ({ ...defaults, ...initial })));

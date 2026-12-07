@@ -1,24 +1,24 @@
-// Чиста математика на барабана, без Pixi. Затова може да се тества в Node.
+// Pure reel math, no Pixi. That's why it can be tested in Node.
 
-/** Модул, който винаги е положителен: mod(-1, 10) === 9 (в JS -1 % 10 === -1). */
+/** A modulo that is always positive: mod(-1, 10) === 9 (in JS -1 % 10 === -1). */
 export function mod(n: number, m: number): number {
   return ((n % m) + m) % m;
 }
 
 export interface ReelSlot {
-  /** Кой символ от лентата стои в този слот. */
+  /** Which strip symbol sits in this slot. */
   stripIndex: number;
-  /** Позицията на слота в "клетки": 0 е горният видим ред, -1 е буферът над рамката. */
+  /** The slot position in "cells": 0 is the top visible row, -1 is the buffer above the frame. */
   y: number;
 }
 
 /**
- * Какво се вижда в барабана при дадена позиция.
+  * What is visible in the reel at a given position.
  *
- * position е индексът в лентата на символа, който стои на горния ред.
- * Може да е дробно число: 2.25 значи "между символ 2 и 3", тоест барабанът се върти.
- * Връща rows + 2 слота: един буфер над видимата част и един под нея, за да няма
- * празно място, докато символите се плъзгат.
+  * position is the strip index of the symbol on the top row.
+  * It can be fractional: 2.25 means "between symbol 2 and 3", i.e. the reel is spinning.
+  * Returns rows + 2 slots: one buffer above the visible part and one below it, so there is
+  * no empty space while the symbols slide.
  */
 export function reelWindow(stripLength: number, position: number, rows: number): ReelSlot[] {
   const base = Math.floor(position);
@@ -31,12 +31,12 @@ export function reelWindow(stripLength: number, position: number, rows: number):
 }
 
 /**
- * Къде трябва да спре барабанът, за да покаже stop на горния ред.
+  * Where the reel must stop to show stop on the top row.
  *
- * Барабанът се върти надолу (позицията намалява). Търсим най-голямото число t, такова че:
- *   - mod(t, stripLength) === stop   (кацаме точно на сървърния резултат)
- *   - t <= current - minTravel       (барабанът изминава поне minTravel клетки,
- *                                      за да "влязат" новите символи отгоре)
+  * The reel spins down (the position decreases). We look for the largest number t such that:
+  *   - mod(t, stripLength) === stop   (we land exactly on the server result)
+  *   - t <= current - minTravel       (the reel travels at least minTravel cells,
+  *                                      so the new symbols "enter" from above)
  */
 export function stopTarget(current: number, stop: number, stripLength: number, minTravel: number): number {
   const limit = current - minTravel;

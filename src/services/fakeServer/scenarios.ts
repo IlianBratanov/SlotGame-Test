@@ -1,19 +1,19 @@
-// "Файлът с хардкоднатите стойности." Всеки ред е един spin: stop позиция за всеки барабан.
-// Сървърът ги връща подред и после започва отначало. Така винаги знаеш какво ще се случи.
-// Какво дава всеки сценарий е заковано в scenarios.test.ts.
+// "The file with the hardcoded values." Each row is one spin: a stop position for each reel.
+// The server returns them in order and then starts over. That way you always know what will happen.
+// What each scenario produces is pinned in scenarios.test.ts.
 export const scenarios: number[][] = [
-  [5, 6, 4, 0, 1], // загуба
-  [5, 2, 0, 0, 0], // малка печалба: Q x3 на средния ред
+  [5, 6, 4, 0, 1], // loss
+  [5, 2, 0, 0, 0], // small win: Q x3 on the middle row
   [10, 0, 9, 0, 8], // 3 x STAR → 3 free spins
-  [9, 7, 6, 8, 6], // загуба
-  [0, 1, 2, 2, 3], // голяма печалба: SEVEN x5 на средния ред
-  [3, 4, 9, 5, 9], // загуба
-  [2, 6, 4, 1, 0], // няколко линии: K x4 горе и A x3 долу
+  [9, 7, 6, 8, 6], // loss
+  [0, 1, 2, 2, 3], // big win: SEVEN x5 on the middle row
+  [3, 4, 9, 5, 9], // loss
+  [2, 6, 4, 1, 0], // several lines: K x4 on top and A x3 on the bottom
 ];
 
-// Отделна поредица за free spins: сървърът я ползва само докато те текат.
+// A separate sequence for free spins: the server uses it only while they run.
 export const freeSpinScenarios: number[][] = [
-  [2, 6, 4, 1, 0], // няколко линии
-  [5, 6, 4, 0, 1], // загуба
+  [2, 6, 4, 1, 0], // several lines
+  [5, 6, 4, 0, 1], // loss
   [5, 2, 0, 0, 0], // Q x3
 ];

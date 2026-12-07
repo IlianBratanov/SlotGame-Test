@@ -1,6 +1,6 @@
 html, body, #root { margin: 0; height: 100%; background: #14142b; color: #eee; font-family: system-ui, sans-serif; }
 body { overflow: hidden; overscroll-behavior: none; }
-/* Без двоен тап за zoom и без 300ms закъснение на тъч устройства. */
+/* No double-tap zoom and no 300ms delay on touch devices. */
 button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 .app { display: flex; flex-direction: column; height: 100dvh; }
@@ -8,7 +8,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .game-canvas { position: absolute; inset: 0; }
 .game-canvas canvas { display: block; }
 
-/* ---------- HUD: landscape (по подразбиране) ---------- */
+/* ---------- HUD: landscape (default) ---------- */
 .hud {
   position: relative;
   display: flex; align-items: center; justify-content: center; gap: 20px;
@@ -48,15 +48,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* styles.css */
 .help-page {
-  position: fixed; inset: 0; z-index: 9;   /* под preloader-а (10) */
+  position: fixed; inset: 0; z-index: 9;   /* below the preloader (10) */
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   background: rgba(20, 20, 43, .92);
   transition: opacity .3s ease;
 }
 .help-page.hidden { opacity: 0; pointer-events: none; }
 
-/* ---------- HUD: portrait (телефон) ----------
-   Два реда: числата горе, а голям бутон за палеца долу в средата. */
+/* ---------- HUD: portrait (phone) ----------
+   Two rows: the numbers on top, and a big thumb button at the bottom centre. */
 @media (orientation: portrait) {
   .hud {
     display: grid;
@@ -77,8 +77,8 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .turbo-button { grid-area: turbo; align-self: center; }
 }
 
-/* ---------- HUD: телефон в landscape (нисък екран) ----------
-   Височината е дефицит, затова HUD-ът се свива. */
+/* ---------- HUD: phone in landscape (short screen) ----------
+   Height is scarce, so the HUD shrinks. */
 @media (orientation: landscape) and (max-height: 500px) {
   .hud { min-height: 0; padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); gap: 14px; }
   .hud-value { font-size: 16px; }
@@ -88,7 +88,7 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 }
 
 /* ---------- Preloader ----------
-   Остава в DOM-а и само избледнява: canvas-ът под него вече се рисува. */
+   Stays in the DOM and only fades out: the canvas underneath is already rendering. */
 .preloader {
   position: fixed; inset: 0; z-index: 10;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;

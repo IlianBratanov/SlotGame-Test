@@ -6,9 +6,9 @@ import { CELL } from './constants/layout';
 const PAD = 8;
 
 /**
- * Един символ. Не знае на кой барабан е, нито къде е: това решава Reel.
- * Може да смени какво показва (setSymbol), без да се създава нов обект:
- * сменя се само текстурата на същия Sprite.
+  * One symbol. Doesn't know which reel it's on or where it is: Reel decides that.
+  * It can change what it shows (setSymbol) without creating a new object:
+  * only the texture of the same Sprite changes.
  */
 export class SymbolView extends Container {
   private readonly sprite = new Sprite();
@@ -16,20 +16,20 @@ export class SymbolView extends Container {
 
   constructor() {
     super();
-    // Pivot в центъра: scale и rotation (за анимациите на печалби) стават около средата,
-    // а не около горния ляв ъгъл.
+    // Pivot at the centre: scale and rotation (for win animations) happen around the middle,
+    // not around the top-left corner.
     this.pivot.set(CELL.width / 2, CELL.height / 2);
     this.sprite.position.set(PAD, PAD);
     this.addChild(this.sprite);
   }
 
   setSymbol(id: SymbolId) {
-    // По време на spin това се вика ~60 пъти в секунда. Ако символът е същият, нищо не правим.
-    // (Смяната на текстура е евтина, но пак няма смисъл да я правим.)
+    // During a spin this is called ~60 times per second. If the symbol is the same, we do nothing.
+    // (Swapping a texture is cheap, but there's still no point doing it.)
     if (id === this.current) return;
     this.current = id;
     this.sprite.texture = symbolTexture(id);
-    // SVG-тата са нарисувани 2x по-големи, за да са остри на retina екрани.
+    // The SVGs are drawn 2x larger so they stay sharp on retina screens.
     this.sprite.setSize(CELL.width - PAD * 2, CELL.height - PAD * 2);
   }
 
@@ -37,7 +37,7 @@ export class SymbolView extends Container {
     return this.current;
   }
 
-  /** Връща визуалното състояние по подразбиране (след анимация на печалба). */
+  /** Restores the default look (after a win animation). */
   resetLook() {
     this.alpha = 1;
     this.scale.set(1);

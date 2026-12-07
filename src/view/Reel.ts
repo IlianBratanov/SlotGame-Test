@@ -13,24 +13,24 @@ interface StopRequest {
 }
 
 /**
- * Един барабан: лента от символи, видима през маска.
+  * One reel: a strip of symbols, visible through a mask.
  *
- * Не държи по един SymbolView за всеки символ от лентата. Държи само rows + 2
- * (видимите и по един буфер горе и долу) и ги рециклира: когато символ излезе
- * от рамката, същият обект се мести от другата страна и показва следващия символ.
- * Затова по време на spin не се създава нищо ново.
+  * It doesn't keep one SymbolView per strip symbol. It keeps only rows + 2
+  * (the visible ones plus one buffer above and below) and recycles them: when a symbol leaves
+  * the frame, the same object moves to the other side and shows the next symbol.
+  * So nothing new is created during a spin.
  *
- * Цялото движение е анимация на ЕДНО число: reelPosition.
+  * All movement is an animation of ONE number: reelPosition.
  */
 export class Reel extends Container {
   private readonly slots: SymbolView[] = [];
   private readonly content = new Container();
   private stripPos = 0;
-  /** Текущото движение (wind-up + въртене или спиране). Винаги само едно. */
+  /** The current motion (wind-up + spinning, or stopping). Always exactly one. */
   private motion: gsap.core.Animation | null = null;
-  /** Изчакването преди спиране (stopAt с delay). Междувременно motion продължава да върти. */
+  /** The wait before stopping (stopAt with delay). Meanwhile motion keeps spinning. */
   private pending: gsap.core.Tween | null = null;
-  /** Заявката за спиране, докато не е изпълнена. */
+  /** The stop request, until it's fulfilled. */
   private request: StopRequest | null = null;
   private braking = false;
 
@@ -46,7 +46,7 @@ export class Reel extends Container {
       this.content.addChild(view);
     }
 
-    // Маската изрязва всичко извън видимите редове, включително буферите.
+    // The mask clips everything outside the visible rows, including the buffers.
     const mask = new Graphics().rect(0, 0, CELL.width, CELL.height * rows).fill(0xffffff);
     this.addChild(this.content, mask);
     this.content.mask = mask;
@@ -54,7 +54,7 @@ export class Reel extends Container {
     this.redraw();
   }
 
-  /** Позицията в лентата (може да е дробна). GSAP анимира точно това поле. */
+  /** The position in the strip (may be fractional). GSAP animates exactly this field. */
   get reelPosition() {
     return this.stripPos;
   }
@@ -64,7 +64,7 @@ export class Reel extends Container {
     this.redraw();
   }
 
-  /** Поставя барабана точно на stop позиция, без анимация. */
+  /** Puts the reel exactly on a stop position, without animation. */
   setStop(stop: number) {
     this.pending?.kill();
     this.setMotion(null);
@@ -72,33 +72,33 @@ export class Reel extends Container {
     this.reelPosition = stop;
   }
 
-  /** Тръгва и се върти безкрайно, докато не дойде stopAt(). */
+  /** Starts and spins forever until stopAt() arrives. */
   spin(delay: number, t: ReelTiming) {
     const len = this.strip.length;
     const tl = gsap.timeline({ delay });
-    // 1. Малко "дръпване" нагоре, както при механичните машини.
+    // 1. A small "pull" upwards, like on mechanical machines.
     tl.to(this, { reelPosition: `+=${t.windUp}`, duration: t.windUpDuration, ease: 'power1.out' });
-    // 2. Безкрайно въртене: една обиколка на лентата, повтаряна вечно. Скокът с цяла
-    //    обиколка при повторението не се вижда, защото mod(pos, len) е същият.
+    // 2. Infinite spin: one turn of the strip, repeated forever. The jump of a full
+    //    turn on each repeat isn't visible, because mod(pos, len) is the same.
     tl.to(this, { reelPosition: `-=${len}`, duration: len / t.speed, ease: 'none', repeat: -1 });
     this.setMotion(tl);
   }
 
-  /** Спира на stop след delay. Promise-ът се изпълнява, когато барабанът е напълно спрял. */
+  /** Stops on stop after delay. The Promise resolves when the reel has fully stopped. */
   stopAt(stop: number, delay: number, timing: ReelTiming): Promise<void> {
     return new Promise(resolve => {
       this.request = { stop, timing, resolve };
       this.braking = false;
       this.pending?.kill();
-      // Продължаваме да се въртим през delay-а, после смятаме спирането от ТЕКУЩАТА позиция.
+      // We keep spinning through the delay, then compute the stop from the CURRENT position.
       this.pending = gsap.delayedCall(delay, () => this.brake(timing));
     });
   }
 
   /**
-   * Бърз стоп. Ако барабанът още чака реда си, спира веднага с QUICK_STOP_TIMING.
-   * Ако вече спира, просто ускоряваме спирането.
-   * Promise-ът от stopAt() остава същият: който чака, не разбира разликата.
+    * Quick stop. If the reel is still waiting for its turn, it stops immediately with QUICK_STOP_TIMING.
+    * If it's already stopping, we just speed the stop up.
+    * The Promise from stopAt() stays the same: whoever is waiting can't tell the difference.
    */
   slam() {
     if (!this.request) return;
@@ -110,7 +110,7 @@ export class Reel extends Container {
     this.brake(QUICK_STOP_TIMING);
   }
 
-  /** SymbolView-ът на видим ред (0 = горе). Валидно само когато барабанът стои на цяла позиция. */
+  /** The SymbolView on a visible row (0 = top). Valid only when the reel rests on a whole position. */
   symbolAt(row: number): SymbolView {
     return this.slots[row + 1];
   }
@@ -129,14 +129,14 @@ export class Reel extends Container {
     const target = stopTarget(from, request.stop, this.strip.length, t.minTravel);
     const tl = gsap.timeline({
       onComplete: () => {
-        // Нормализираме: -47 и 3 изглеждат еднакво, но не искаме числото да расте вечно.
+        // Normalise: -47 and 3 look the same, but we don't want the number to grow forever.
         this.reelPosition = request.stop;
         this.request = null;
         this.braking = false;
         request.resolve();
       },
     });
-    // Със същата скорост до малко след целта, после назад до нея (bounce).
+    // At the same speed to just past the target, then back to it (bounce).
     tl.to(this, { reelPosition: target - t.bounce, duration: (from - (target - t.bounce)) / t.speed, ease: 'none' });
     tl.to(this, { reelPosition: target, duration: t.bounceDuration, ease: 'power2.out' });
     this.setMotion(tl);
@@ -152,7 +152,7 @@ export class Reel extends Container {
     window.forEach((slot, i) => {
       const view = this.slots[i];
       view.setSymbol(this.strip[slot.stripIndex]);
-      // SymbolView е с pivot в центъра, затова позиционираме центъра на клетката.
+      // SymbolView has its pivot at the centre, so we position the centre of the cell.
       view.x = CELL.width / 2;
       view.y = slot.y * CELL.height + CELL.height / 2;
     });

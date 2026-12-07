@@ -1,25 +1,25 @@
-// Общите типове на играта. Ползват ги всички слоеве: core, services, view и ui.
+// Shared game types. Used by all layers: core, services, view and ui.
 
 export type SymbolId = 'SEVEN' | 'BELL' | 'BAR' | 'A' | 'K' | 'Q' | 'STAR';
 
-/** Символите, които плащат по линии. STAR е scatter: не плаща по линии, а пуска free spins. */
+/** Symbols that pay on lines. STAR is the scatter: it doesn't pay on lines, it triggers free spins. */
 export type LineSymbol = Exclude<SymbolId, 'STAR'>;
 
-/** Колко пъти залога плаща символът при 3, 4 и 5 поредни. */
+/** Bet multiplier the symbol pays for 3, 4 and 5 in a row. */
 export type Payout = { 3: number; 4: number; 5: number };
 
 export interface GameConfig {
   reels: number;
   rows: number;
-  /** Лентата на всеки барабан. Спирането е индекс в нея. */
+  /** The strip of each reel. A stop is an index into it. */
   reelStrips: SymbolId[][];
-  /** Всяка линия е индекс на ред за всеки барабан, например [1,1,1,1,1] е средният ред. */
+  /** Each line is a row index per reel, e.g. [1,1,1,1,1] is the middle row. */
   paylines: number[][];
   paytable: Record<LineSymbol, Payout>;
-  /** Scatter: minCount или повече където и да е на екрана → freeSpins безплатни завъртания. */
+  /** Scatter: minCount or more anywhere on screen → freeSpins free spins. */
   scatter: { symbol: SymbolId; minCount: number; freeSpins: number };
   bets: number[];
-  /** Какво показват барабаните, преди да е изигран първият spin. */
+  /** What the reels show before the first spin is played. */
   initialStops: number[];
 }
 
@@ -34,26 +34,26 @@ export interface LineWin {
   positions: Position[];
 }
 
-/** Това връща сървърът след spin. Клиентът само го визуализира. */
+/** What the server returns after a spin. The client only visualises it. */
 export interface SpinResult {
-  /** За всеки барабан: индексът в лентата на символа, който стои на горния ред. */
+  /** For each reel: the strip index of the symbol on the top row. */
   stops: number[];
   wins: LineWin[];
   totalWin: number;
-  /** Балансът след залога и печалбата. */
+  /** The balance after the bet and the win. */
   balance: number;
-  /** Scatter тригер в този spin (или ретригер по време на free spins). null ако няма. */
+  /** Scatter trigger in this spin (or a retrigger during free spins). null if none. */
   scatter: { positions: Position[]; awarded: number } | null;
-  /** Състоянието на free spins СЛЕД този spin. null = базова игра. */
+  /** The free spins state AFTER this spin. null = base game. */
   freeSpins: FreeSpinsState | null;
 }
 
 export interface FreeSpinsState {
-  /** Колко още остават. 0 значи, че това беше последният. */
+  /** How many are left. 0 means this was the last one. */
   remaining: number;
-  /** Колко са спечелени общо (с ретригерите). */
+  /** How many were won in total (including retriggers). */
   total: number;
-  /** Сумата, спечелена по време на free spins досега. */
+  /** The amount won during free spins so far. */
   totalWin: number;
 }
 
@@ -61,12 +61,12 @@ export interface InitResponse {
   balance: number;
 }
 
-/** Фазите на играта. Сменя ги само state machine-ът. */
+/** The game phases. Only the state machine changes them. */
 export type Phase = 'loading' | 'idle' | 'spinning' | 'stopping' | 'showWins' | 'fsIntro' | 'fsOutro' | 'help-page';
 
 /**
- * Какво очаква играта от сървъра. Интерфейсът е в core/, а имплементациите
- * (fakeServer, по-късно истински ApiClient) са в services/ и го имплементират.
+  * What the game expects from the server. The interface lives in core/, and the implementations
+  * (fakeServer, later a real ApiClient) live in services/ and implement it.
  */
 export interface GameServer {
   init(): Promise<InitResponse>;

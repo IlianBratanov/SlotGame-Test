@@ -3,7 +3,7 @@ import type { GameState, GameStore } from './store';
 import type { GameConfig, GameServer, Phase, SpinResult } from './types';
 
 /**
- * Събития отвън: от React (SPIN, SET_BET, TOGGLE_TURBO) и от Pixi
+  * External events: from React (SPIN, SET_BET, TOGGLE_TURBO) and from Pixi
  * (LOAD_PROGRESS, ASSETS_LOADED, REELS_STOPPED, WINS_SHOWN, FS_INTRO_DONE, FS_OUTRO_DONE).
  */
 export type GameEvent =
@@ -20,7 +20,7 @@ export type GameEvent =
   | { type: 'SHOW_HELP' }
   | { type: 'CLOSE_HELP' };
 
-/** Вътрешни събития: отговорът на сървъра също минава през таблицата с преходи. */
+/** Internal events: the server's response also goes through the transition table. */
 type InternalEvent =
   | { type: 'SERVER_READY'; balance: number }
   | { type: 'SERVER_RESULT'; result: SpinResult }
@@ -30,14 +30,14 @@ type AnyEvent = GameEvent | InternalEvent;
 
 type Handlers = { [T in AnyEvent['type']]?: (event: Extract<AnyEvent, { type: T }>) => void };
 
-/** За всяка фаза: кои събития приема и какво прави с тях. Всичко останало се игнорира. */
+/** For each phase: which events it accepts and what it does with them. Everything else is ignored. */
 type Transitions = { [P in Phase]: Handlers };
 
 export interface GameMachineDeps {
   store: GameStore;
   server: GameServer;
   config?: GameConfig;
-  /** По избор: лог на всяко събитие, за да виждаш какво става. */
+  /** Optional: a log of every event, so you can see what is happening. */
   log?: (message: string) => void;
 }
 
@@ -45,8 +45,8 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
   const get = store.getState;
   const set = store.setState;
 
-  // Зареждането чака ДВЕ независими неща. Флаговете са вътрешни за машината:
-  // никой отвън няма нужда да ги чете, затова не са в store-а.
+  // Loading waits for TWO independent things. The flags are internal to the machine:
+  // nobody outside needs to read them, so they are not in the store.
   let assetsReady = false;
   let serverReady = false;
   const finishLoading = () => {
@@ -63,7 +63,7 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
         finishLoading();
       },
 
-      // Без assets играта не може да тръгне. Остава в loading, а preloader-ът показва грешката.
+      // Without assets the game can't start. It stays in loading and the preloader shows the error.
       ASSETS_FAILED: () => set({ error: 'ASSETS_FAILED' }),
 
       SERVER_READY: ({ balance }) => {
@@ -72,15 +72,15 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
         finishLoading();
       },
 
-      // Същото събитие като в spinning, но тук значи друго: няма залог за връщане.
+      // Same event as in spinning, but here it means something else: there is no bet to refund.
       SERVER_ERROR: ({ message }) => set({ error: message }),
     },
 
     idle: {
       SET_BET: ({ bet }) => {
-        // По време на free spins залогът е заключен (виж и SERVER_ERROR по-долу).
+        // During free spins the bet is locked (see also SERVER_ERROR below).
         if (get().freeSpins) return;
-        // Новият залог може да е точно поправката на старата грешка (недостатъчен баланс).
+        // The new bet may be exactly the fix for the previous error (insufficient balance).
         if (config.bets.includes(bet)) set({ bet, error: null });
       },
 
@@ -92,16 +92,16 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
     },
 
     spinning: {
-      // Резултатът още го няма, затова не можем да спрем. Записваме желанието:
-      // когато дойде резултатът, барабаните ще спрат бързо.
+      // The result isn't here yet, so we can't stop. We record the intent:
+      // when the result arrives, the reels will stop quickly.
       SPIN: () => set({ skipRequested: true }),
 
       SERVER_RESULT: ({ result }) => set({ phase: 'stopping', result }),
 
       SERVER_ERROR: ({ message }) => {
         const { balance, bet, freeSpins } = get();
-        // Free spin не е платен, затова няма какво да се връща. Оставаме във free spins:
-        // следващият SPIN от idle ще продължи оттам, където сме спрели.
+        // A free spin isn't paid for, so there is nothing to refund. We stay in free spins:
+        // the next SPIN from idle continues where we left off.
         set({ phase: 'idle', balance: freeSpins ? balance : balance + bet, error: message });
       },
     },
@@ -109,15 +109,15 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
     stopping: {
       SPIN: () => set({ skipRequested: true }),
 
-      // Барабаните са спрели (казва го Pixi). Чак сега показваме новия баланс
-      // и новото състояние на free spins.
-      // skipRequested се нулира: бързото спиране не трябва автоматично да прескочи и печалбите.
+      // The reels have stopped (Pixi says so). Only now do we show the new balance
+      // and the new free spins state.
+      // skipRequested is reset: a quick stop must not automatically skip the wins as well.
       REELS_STOPPED: () => {
         const result = get().result!;
         const inFree = get().freeSpins !== null;
         const reveal = { balance: result.balance, skipRequested: false, ...(inFree && { freeSpins: result.freeSpins }) };
-        // Има какво да се покаже: пари по линии или scatter-и (дори без пари).
-        // Балансът и фазата се сменят в ЕДИН set: Balance разчита на това, за да реши дали да брои.
+        // There is something to show: money on lines or scatters (even without money).
+        // Balance and phase change in ONE set: Balance relies on this to decide whether to count up.
         if (result.totalWin > 0 || result.scatter) set({ ...reveal, phase: 'showWins' });
         else afterRound(reveal);
       },
@@ -135,26 +135,26 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
 
     fsOutro: {
       SPIN: () => set({ skipRequested: true }),
-      // result се изчиства: в idle "последната печалба" би бил само последният free spin,
-      // а общата сума вече е показана в outro-то.
+      // result is cleared: in idle, "the last win" would only be the last free spin,
+      // and the total has already been shown in the outro.
       FS_OUTRO_DONE: () => set({ phase: 'idle', freeSpins: null, result: null }),
     },
   };
 
   /**
-   * Започва рунд. Ползват я бутонът (idle + SPIN) и автоматичните free spins.
-   * Единствената разлика: free spin не струва нищо.
+    * Starts a round. Used by the button (idle + SPIN) and by the automatic free spins.
+    * The only difference: a free spin costs nothing.
    */
   function startRound() {
     const { bet, balance, freeSpins } = get();
     const free = freeSpins !== null;
-    // Клиентска проверка, за да не пращаме заявка, която знаем, че ще се провали.
-    // Сървърът пак проверява: клиентът не е източник на истина.
+    // Client-side check, so we don't send a request we know will fail.
+    // The server checks again: the client is not the source of truth.
     if (!free && bet > balance) {
       set({ error: 'INSUFFICIENT_FUNDS' });
       return;
     }
-    // Залогът се маха от показания баланс веднага, още преди сървърът да отговори.
+    // The bet is taken from the displayed balance immediately, before the server responds.
     set({
       phase: 'spinning',
       balance: free ? balance : balance - bet,
@@ -170,21 +170,21 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
   }
 
   /**
-   * Рундът е напълно приключил (и показан). Къде отиваме оттук?
-   *   базова игра, без тригер     → idle
-   *   базова игра, с тригер       → fsIntro
-   *   free spins, остават още     → следващият spin (автоматично)
-   *   free spins, това е последният → fsOutro
+    * The round is completely over (and shown). Where do we go from here?
+    *   base game, no trigger        → idle
+    *   base game, with trigger      → fsIntro
+    *   free spins, more remaining   → the next spin (automatically)
+    *   free spins, this was the last → fsOutro
    */
   function afterRound(reveal: Partial<GameState> = {}) {
     const result = get().result!;
-    // reveal (новият баланс и free spins) още не е записан, затова четем от него с предимство.
+    // reveal (the new balance and free spins) isn't written yet, so we read from it first.
     const current = 'freeSpins' in reveal ? reveal.freeSpins! : get().freeSpins;
 
     if (!current && result.freeSpins) {
       set({ ...reveal, phase: 'fsIntro', freeSpins: result.freeSpins, skipRequested: false });
     } else if (current && current.remaining > 0) {
-      set(reveal); // startRound чете баланса от store-а
+      set(reveal); // startRound reads the balance from the store
       startRound();
     } else if (current) {
       set({ ...reveal, phase: 'fsOutro', skipRequested: false });
@@ -193,7 +193,7 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
     }
   }
 
-  /** Събития, които важат във всяка фаза. Проверяват се преди таблицата на фазата. */
+  /** Events valid in every phase. Checked before the phase's table. */
   const always: Handlers = {
     TOGGLE_TURBO: () => set({ turbo: !get().turbo }),
   };
@@ -210,10 +210,10 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
   }
 
   return {
-    /** Единственият начин отвън да се промени нещо в играта. */
+    /** The only way to change anything in the game from outside. */
     send: (event: GameEvent) => dispatch(event),
 
-    /** Пита сървъра за баланса. Assets ги зарежда view-то и праща ASSETS_LOADED. */
+    /** Asks the server for the balance. Assets are loaded by the view, which sends ASSETS_LOADED. */
     async start() {
       try {
         const { balance } = await server.init();

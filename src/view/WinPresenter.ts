@@ -4,7 +4,7 @@ import { formatMoney } from '../core/format';
 import type { GameConfig, LineWin, Position } from '../core/types';
 import type { ReelSet } from './ReelSet';
 import type { SymbolView } from './SymbolView';
-import { paylinePoints, uniquePositions } from './winMath';
+import { paylinePoints, uniquePositions } from './helpers/winMath';
 
 const LINE_COLORS = [0xf5c542, 0xff5d8f, 0x4cc9f0, 0x80ed99, 0xc77dff];
 

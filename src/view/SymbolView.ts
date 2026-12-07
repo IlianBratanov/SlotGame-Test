@@ -1,7 +1,7 @@
 import { Container, Sprite } from 'pixi.js';
 import type { SymbolId } from '../core/types';
-import { symbolTexture } from './assets';
-import { CELL } from './layout';
+import { symbolTexture } from './constants/assets';
+import { CELL } from './constants/layout';
 
 const PAD = 8;
 

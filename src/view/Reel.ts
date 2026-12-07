@@ -1,9 +1,9 @@
 import { Container, Graphics, type DestroyOptions } from 'pixi.js';
 import gsap from 'gsap';
 import type { SymbolId } from '../core/types';
-import { CELL } from './layout';
-import { reelWindow, stopTarget } from './reelMath';
-import { QUICK_STOP_TIMING, type ReelTiming } from './reelTiming';
+import { CELL } from './constants/layout';
+import { reelWindow, stopTarget } from './helpers/reelMath';
+import { QUICK_STOP_TIMING, type ReelTiming } from './helpers/reelTiming';
 import { SymbolView } from './SymbolView';
 
 interface StopRequest {

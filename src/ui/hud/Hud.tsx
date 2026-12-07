@@ -6,6 +6,7 @@ import { FreeSpinsCounter } from './FreeSpinsCounter';
 import { SpinButton } from './SpinButton';
 import { TurboButton } from './TurboButton';
 import { WinDisplay } from './WinDisplay';
+import { HelpButton } from './HelpButton';
 
 // Всеки компонент се абонира САМ за своето парче. Hud не чете store-а и не подава props,
 // затова промяна на баланса не ре-рендерира бутона за залог.
@@ -18,6 +19,7 @@ export function Hud() {
       <BetOrFreeSpins />
       <SpinButton />
       <TurboButton />
+      <HelpButton />
     </div>
   );
 }

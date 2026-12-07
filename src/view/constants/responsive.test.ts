@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DESIGNS, MACHINE, fitDesign, orientationOf, sceneLayout } from './responsive';
+import { DESIGNS, MACHINE, fitDesign, orientationOf, sceneLayout } from './helpers/responsive';
 
 describe('orientationOf', () => {
   it('is portrait only when taller than wide', () => {

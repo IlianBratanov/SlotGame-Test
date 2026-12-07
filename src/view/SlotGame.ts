@@ -4,11 +4,11 @@ import { formatMoney } from '../core/format';
 import type { GameEvent } from '../core/machine';
 import type { GameStore } from '../core/store';
 import type { Phase } from '../core/types';
-import { MACHINE, fitDesign, orientationOf, sceneLayout, DESIGNS, type Orientation } from './responsive';
-import { loadStartupAssets } from './assets';
+import { MACHINE, fitDesign, orientationOf, sceneLayout, DESIGNS, type Orientation } from './constants/responsive';
+import { loadStartupAssets } from './constants/assets';
 import { FreeSpinsBanner } from './FreeSpinsBanner';
 import { ReelSet } from './ReelSet';
-import { timingFor, winSpeedFor } from './reelTiming';
+import { timingFor, winSpeedFor } from './helpers/reelTiming';
 import { WinPresenter } from './WinPresenter';
 
 export interface SlotGameDeps {

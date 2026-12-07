@@ -1,14 +1,14 @@
 import { Assets, type AssetsManifest, type Texture } from 'pixi.js';
-import type { SymbolId } from '../core/types';
+import type { SymbolId } from '../../core/types';
 // Vite превръща тези импорти в URL-и с хеш в името (seven-a1b2c3.svg): кешът се чупи сам
 // при промяна, а липсващ файл е грешка при build, не в runtime.
-import sevenUrl from '../assets/symbols/seven.svg';
-import bellUrl from '../assets/symbols/bell.svg';
-import barUrl from '../assets/symbols/bar.svg';
-import aUrl from '../assets/symbols/a.svg';
-import kUrl from '../assets/symbols/k.svg';
-import qUrl from '../assets/symbols/q.svg';
-import starUrl from '../assets/symbols/star.svg';
+import sevenUrl from '../../assets/symbols/seven.svg';
+import bellUrl from '../../assets/symbols/bell.svg';
+import barUrl from '../../assets/symbols/bar.svg';
+import aUrl from '../../assets/symbols/a.svg';
+import kUrl from '../../assets/symbols/k.svg';
+import qUrl from '../../assets/symbols/q.svg';
+import starUrl from '../../assets/symbols/star.svg';
 
 /**
  * Manifest: ВСИЧКИ assets на играта, групирани в bundles.

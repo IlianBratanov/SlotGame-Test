@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reelWindow, mod, stopTarget } from './reelMath';
+import { reelWindow, mod, stopTarget } from './helpers/reelMath';
 import { visibleSymbols } from '../core/grid';
 import { gameConfig } from '../core/config';
 

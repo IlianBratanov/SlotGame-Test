@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { paylinePoints, uniquePositions } from './winMath';
-import type { LineWin } from '../core/types';
+import type { LineWin } from '../../core/types';
 
 describe('paylinePoints', () => {
   it('returns the center of each cell on the line, in reel-set coordinates', () => {

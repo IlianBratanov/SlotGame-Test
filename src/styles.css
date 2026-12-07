@@ -46,6 +46,15 @@ button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   background: #d7263d; color: #fff; font-size: 14px;
 }
 
+/* styles.css */
+.help-page {
+  position: fixed; inset: 0; z-index: 9;   /* под preloader-а (10) */
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  background: rgba(20, 20, 43, .92);
+  transition: opacity .3s ease;
+}
+.help-page.hidden { opacity: 0; pointer-events: none; }
+
 /* ---------- HUD: portrait (телефон) ----------
    Два реда: числата горе, а голям бутон за палеца долу в средата. */
 @media (orientation: portrait) {

@@ -1,4 +1,5 @@
 import { GameCanvas } from './GameCanvas';
+import { HelpPage } from './ui/HelpPage';
 import { Hud } from './ui/hud/Hud';
 import { Preloader } from './ui/Preloader';
 
@@ -13,6 +14,7 @@ export function App() {
       </div>
       <Hud />
       <Preloader />
+      <HelpPage />
     </div>
   );
 }

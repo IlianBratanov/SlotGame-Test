@@ -1,5 +1,6 @@
-import type { LineWin, Position } from '../core/types';
-import { CELL } from './layout';
+import { LineWin, Position } from "../../core/types";
+import { CELL } from "../constants/layout";
+
 
 /** Точките на линията: центърът на клетката ѝ във всеки барабан. */
 export function paylinePoints(line: number[]): { x: number; y: number }[] {

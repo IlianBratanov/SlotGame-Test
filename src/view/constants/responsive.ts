@@ -1,4 +1,4 @@
-import { gameConfig } from '../core/config';
+import { gameConfig } from '../../core/config';
 import { CELL } from './layout';
 
 // Чиста математика на подредбата. Pixi само прилага резултата.

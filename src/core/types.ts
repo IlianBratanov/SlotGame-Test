@@ -62,7 +62,7 @@ export interface InitResponse {
 }
 
 /** Фазите на играта. Сменя ги само state machine-ът. */
-export type Phase = 'loading' | 'idle' | 'spinning' | 'stopping' | 'showWins' | 'fsIntro' | 'fsOutro';
+export type Phase = 'loading' | 'idle' | 'spinning' | 'stopping' | 'showWins' | 'fsIntro' | 'fsOutro' | 'help-page';
 
 /**
  * Какво очаква играта от сървъра. Интерфейсът е в core/, а имплементациите

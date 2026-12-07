@@ -1,9 +1,9 @@
 import { Container } from 'pixi.js';
 import gsap from 'gsap';
 import type { GameConfig, Position } from '../core/types';
-import { CELL } from './layout';
+import { CELL } from './constants/layout';
 import { Reel } from './Reel';
-import type { ReelTiming } from './reelTiming';
+import type { ReelTiming } from './helpers/reelTiming';
 import type { SymbolView } from './SymbolView';
 
 /** Всички барабани заедно. Останалата част от view-то говори с ReelSet, не с отделните Reel-ове. */

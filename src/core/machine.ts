@@ -16,7 +16,9 @@ export type GameEvent =
   | { type: 'REELS_STOPPED' }
   | { type: 'WINS_SHOWN' }
   | { type: 'FS_INTRO_DONE' }
-  | { type: 'FS_OUTRO_DONE' };
+  | { type: 'FS_OUTRO_DONE' }
+  | { type: 'SHOW_HELP' }
+  | { type: 'CLOSE_HELP' };
 
 /** Вътрешни събития: отговорът на сървъра също минава през таблицата с преходи. */
 type InternalEvent =
@@ -83,6 +85,10 @@ export function createGameMachine({ store, server, config = gameConfig, log }: G
       },
 
       SPIN: () => startRound(),
+      SHOW_HELP:() => { console.log("SHOW HELP"); set({ phase: 'help-page' })}
+    },
+    'help-page': {
+      CLOSE_HELP:() => { console.log("CLOSE HELP"); set({ phase: 'idle' })}
     },
 
     spinning: {

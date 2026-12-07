@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { reelWindow, mod, stopTarget } from './helpers/reelMath';
-import { visibleSymbols } from '../core/grid';
-import { gameConfig } from '../core/config';
+import { reelWindow, mod, stopTarget } from './reelMath';
+import { visibleSymbols } from '../../core/grid';
+import { gameConfig } from '../../core/config';
 
 describe('mod', () => {
   it('is always positive', () => {

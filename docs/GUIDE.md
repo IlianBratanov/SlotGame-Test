@@ -3,11 +3,12 @@
 Този документ обяснява **целия код на играта** в реда, в който е направен. Описан е кодът такъв, какъвто е **сега** (включително по-късните поправки), а не такъв, какъвто е бил по време на всяка стъпка.
 
 Как да го четеш:
-- Част 1 дава голямата картина. Прочети я първа, защото всичко останало се връзва към нея.
+- Част 1 дава голямата картина (включително кръгът на данните и таблицата с преходи в 1.4–1.5). Прочети я първа, защото всичко останало се връзва към нея.
 - Част 2 минава стъпките 1–13. Всяка има **какво**, **как** и **защо**. Отвори файловете, към които сочи, и ги чети паралелно.
 - Част 3 проследява един рунд от клика до края, през всички слоеве.
 - Части 4–6 обобщават моделите, капаните и как се добавя нещо ново.
 - Част 7 (най-отдолу) е архитектурата за следващата стъпка: по една нова игра на месец, без копиране на код.
+- [MULTI-GAME.md](MULTI-GAME.md) е практичният вариант на Част 7: същият код като библиотека и тънка папка за всяка игра.
 
 ---
 
@@ -78,14 +79,207 @@ src/
 | [services/fakeServer/](../src/services/fakeServer/) | „Сървърът“: сценарии, сметка на печалби, free spins |
 | [view/SlotGame.ts](../src/view/SlotGame.ts) | Входната точка на Pixi; слуша store-а |
 | [view/ReelSet.ts](../src/view/ReelSet.ts), [Reel.ts](../src/view/Reel.ts), [SymbolView.ts](../src/view/SymbolView.ts) | Барабаните |
-| [view/reelMath.ts](../src/view/reelMath.ts), [reelTiming.ts](../src/view/reelTiming.ts) | Математиката и „усещането“ на барабаните |
-| [view/WinPresenter.ts](../src/view/WinPresenter.ts), [winMath.ts](../src/view/winMath.ts) | Показването на печалбите |
+| [view/reelMath.ts](../src/view/helpers/reelMath.ts), [reelTiming.ts](../src/view/helpers/reelTiming.ts) | Математиката и „усещането“ на барабаните |
+| [view/WinPresenter.ts](../src/view/WinPresenter.ts), [winMath.ts](../src/view/helpers/winMath.ts) | Показването на печалбите |
 | [view/FreeSpinsBanner.ts](../src/view/FreeSpinsBanner.ts) | Банерите на free spins |
-| [view/responsive.ts](../src/view/responsive.ts), [layout.ts](../src/view/layout.ts) | Подредба и мащаб |
-| [view/assets.ts](../src/view/assets.ts) | Pixi manifest и зареждане |
+| [view/responsive.ts](../src/view/constants/responsive.ts), [layout.ts](../src/view/constants/layout.ts) | Подредба и мащаб |
+| [view/assets.ts](../src/view/constants/assets.ts) | Pixi manifest и зареждане |
 | [ui/GameContext.tsx](../src/ui/GameContext.tsx) | `useGame`, `useSend`, `useGameServices` |
 | [ui/hud/](../src/ui/hud/) | HUD компонентите |
 | [ui/Preloader.tsx](../src/ui/Preloader.tsx) | Екранът при зареждане |
+
+### 1.4 Кръгът на данните
+
+```
+UI / Pixi ──send(event)──▶ machine ──set()──▶ store ──subscribe──▶ UI / Pixi
+```
+
+Това е цялата архитектура в един ред. Участниците са четири и всеки има **една** работа:
+
+| Участник | Работа | Какво **не** прави |
+|---|---|---|
+| **UI** (React) | показва данни, хваща кликове | не решава нищо и не пише в store-а |
+| **Pixi** (SlotGame) | рисува, анимира, казва кога анимацията е свършила | не решава нищо и не пише в store-а |
+| **Machine** | решава какво значи събитието и какво следва | не рисува и не знае за React или Pixi |
+| **Store** (Zustand) | пази текущото състояние и известява, когато се промени | не решава нищо, защото е само данни |
+
+#### `send(event)`: „нещо се случи“
+
+Събитието е **факт**, не заповед. `{ type: 'SPIN' }` значи „играчът натисна бутона“, а не „завърти барабаните“. Дали ще се завъртят, решава машината.
+
+Затова Pixi праща `REELS_STOPPED` („барабаните спряха“), а не `SHOW_WINS`. Pixi докладва какво е станало, а машината решава какво следва.
+
+#### Откъде идва `send`
+
+`send` се създава **веднъж**, в [main.tsx](../src/main.tsx), извън React:
+
+```ts
+const machine = createGameMachine({ store, server, log: console.log });
+```
+
+`createGameMachine` е фабрична функция. Вътре в нея живеят `transitions`, `dispatch`, `startRound` и т.н., а накрая връща:
+
+```ts
+return {
+  send: (event: GameEvent) => dispatch(event),
+  async start() { ... },
+};
+```
+
+`send` е **closure**: функция, която „помни“ `dispatch`, `store`, `server` и таблицата от момента на създаването си. Отвън не се виждат нито `dispatch`, нито `transitions`, вижда се само `send`. Това е капсулация без клас и private полета.
+
+`send` приема само `GameEvent` (външните събития), а `dispatch` приема и вътрешните (`SERVER_RESULT`, `SERVER_ERROR`). Така TypeScript не позволява на бутон да прати `SERVER_RESULT` и да „излъже“, че сървърът е отговорил.
+
+Една и съща функция стига до двата слоя по два пътя:
+
+```
+               main.tsx: createGameMachine() → machine.send
+                  ┌──────────────┴──────────────┐
+        Context (useSend)                constructor deps
+                  │                              │
+   SpinButton: send({type:'SPIN'})    SlotGame: send({type:'REELS_STOPPED'})
+                  └──────────────┬──────────────┘
+                             dispatch()
+```
+
+- **React:** `<GameProvider machine={machine}>` → `useSend()` връща `machine.send`.
+- **Pixi:** `new SlotGame({ store, send: machine.send })` в [GameCanvas.tsx](../src/GameCanvas.tsx).
+
+`send` **не връща нищо** и не чака нищо. Резултатът от събитието се вижда само като промяна в store-а.
+
+#### `machine`: решава
+
+Машината поглежда текущата фаза, намира в **таблицата** (виж 1.5) какво значи събитието в тази фаза и го изпълнява. Само тя има право на следващата стъпка.
+
+#### `set()`: записва решението
+
+```ts
+set({ phase: 'spinning', balance: 999 });
+```
+
+`set` е `store.setState`. Zustand прави нов state обект (`{ ...стария, phase, balance }`) и известява абонатите. Машината не вика React или Pixi директно и не знае, че съществуват. Тя просто записва.
+
+#### `store`: пази истината
+
+В store-а е **текущата** снимка: фаза, баланс, залог, последен резултат, free spins. Всеки може да я прочете по всяко време, но само машината пише в нея.
+
+#### `subscribe`: всеки реагира на своето
+
+Двата слоя се абонират по различен начин, но за едно и също нещо:
+
+```ts
+// React: ре-рендер, когато резултатът на селектора се смени
+const phase = useGame(s => s.phase);
+
+// Pixi: callback, когато резултатът на селектора се смени
+store.subscribe(s => s.phase, (phase, prev) => this.onPhase(phase, prev));
+```
+
+Store-ът не знае кой го слуша. Може да добавиш звук като трети абонат (`store.subscribe(s => s.phase, playSound)`), без да пипаш машината, React или Pixi.
+
+#### Кръгът се затваря
+
+Pixi реагира на `phase: 'stopping'`, анимира спирането и **когато свърши**, праща ново събитие. Това е стрелката обратно към началото:
+
+```
+SpinButton ──SPIN──▶ machine ──set(spinning)──▶ store ──▶ Pixi върти, React показва STOP
+                        ▲
+server отговаря ──SERVER_RESULT──▶ machine ──set(stopping)──▶ store ──▶ Pixi спира барабаните
+                        ▲                                                       │
+                        └──────────────── REELS_STOPPED ◀───────────────────────┘
+                     machine ──set(showWins, balance)──▶ store ──▶ Pixi показва линиите, React брои баланса
+                        ▲                                                       │
+                        └──────────────── WINS_SHOWN ◀──────────────────────────┘
+                     machine ──set(idle)──▶ store ──▶ React: бутонът пак е SPIN
+```
+
+Един рунд прави кръга **четири пъти**. Всеки път стрелките са в една и съща посока.
+
+#### Защо в една посока
+
+Ако Pixi можеше да пише директно (`store.setState({ phase: 'showWins' })`), а React също, щеше да има три места, които решават. Тогава въпросът „защо балансът е грешен?“ има три възможни отговора.
+
+С една посока:
+- **Всяка промяна има един източник.** Ако нещо е грешно в store-а, грешката е в машината.
+- **Логът е пълна история.** `[fsm] idle --SPIN--> spinning`, `[fsm] spinning --SERVER_RESULT--> stopping`… Това е всичко, което се е случило, по ред.
+- **Машината се тества без браузър.** В `machine.test.ts` пращаш събития и проверяваш store-а, без React и без Pixi.
+
+### 1.5 Таблицата с преходи
+
+„Таблицата“ е обектът `transitions` в [machine.ts](../src/core/machine.ts). Това е **таблица на преходите** (state transition table): за всяка фаза описва кои събития приема и какво прави с тях.
+
+В кода е обект от обекти:
+
+```ts
+const transitions: Transitions = {
+  idle: {
+    SET_BET:   ({ bet }) => { ... },
+    SPIN:      () => startRound(),
+    SHOW_HELP: () => set({ phase: 'help-page' }),
+  },
+  spinning: {
+    SPIN:          () => set({ skipRequested: true }),
+    SERVER_RESULT: ({ result }) => set({ phase: 'stopping', result }),
+    SERVER_ERROR:  ({ message }) => { ... },
+  },
+  stopping: {
+    SPIN:          () => set({ skipRequested: true }),
+    REELS_STOPPED: () => { ... },
+  },
+  // ...
+};
+```
+
+Ако я начертаеш като истинска таблица (**редове = фази, колони = събития**), изглежда така:
+
+| фаза ↓ / събитие → | `SPIN` | `SET_BET` | `SERVER_RESULT` | `REELS_STOPPED` | `WINS_SHOWN` | `FS_INTRO_DONE` |
+|---|---|---|---|---|---|---|
+| **loading** | — | — | — | — | — | — |
+| **idle** | → spinning | сменя залога | — | — | — | — |
+| **spinning** | skip флаг | — | → stopping | — | — | — |
+| **stopping** | skip флаг | — | — | → showWins / idle | — | — |
+| **showWins** | skip флаг | — | — | — | → idle / fsIntro / spin | — |
+| **fsIntro** | skip флаг | — | — | — | — | → spinning |
+
+`—` значи, че в обекта няма такъв ключ, и събитието се **игнорира**. Затова `SET_BET` по време на spin не прави нищо, без нито един `if`. Защитата идва от самата форма на таблицата.
+
+Едно и също събитие прави различни неща в различните фази. `SPIN` в `idle` започва рунд, в `spinning`/`stopping`/`showWins` значи „побързай“, а в `loading` се игнорира. Затова бутонът винаги праща едно и също, а сменя само иконата.
+
+#### Как се чете от `dispatch`
+
+```ts
+function dispatch(event) {
+  const phase = get().phase;
+  const handler = always[event.type] ?? transitions[phase][event.type];
+  //                                    └── ред ──┘└──── колона ────┘   → клетката
+  if (!handler) { log(`[fsm] ${phase}: ignored ${event.type}`); return; }
+  handler(event);
+  log(`[fsm] ${phase} --${event.type}--> ${get().phase}`);
+}
+```
+
+Това е просто търсене на клетка по ред и колона. Ако клетката е празна, нищо не се случва. `always` е отделен „ред“ за събития, валидни във всяка фаза (например `TOGGLE_TURBO`).
+
+**Честа грешка:** събитието се слага във фазата, **от която** тръгваш, а не в тази, **в която** отиваш. `SHOW_HELP` трябва да е в `idle`. Ако го сложиш в `'help-page'`, никога няма да се изпълни, защото за да стигнеш до там, вече трябва да си в `help-page`. Логът го казва директно: `[fsm] idle: ignored SHOW_HELP`.
+
+#### Защо таблица, а не `switch` или `if`
+
+Ако същото се напише с `if`-ове, изглежда така:
+
+```ts
+if (event.type === 'SPIN') {
+  if (phase === 'idle') startRound();
+  else if (phase === 'spinning' || phase === 'stopping' || ...) set({ skipRequested: true });
+} else if (event.type === 'SET_BET') {
+  if (phase === 'idle') ...
+}
+```
+
+Проблемът е, че логиката за една фаза е разпръсната по целия файл. Таблицата е подредена **по фаза**. Когато питаш „какво може да стане, докато барабаните спират?“, гледаш само `stopping: { ... }`.
+
+TypeScript също помага. Типът `Transitions = { [P in Phase]: Handlers }` изисква ред за **всяка** фаза. Ако добавиш нова фаза в `Phase` и забравиш ред в таблицата, кодът не се компилира. Компилаторът те кара да решиш какво става в нея.
+
+Таблицата е сърцето на машината. Всичко останало (`startRound`, `afterRound`, `dispatch`) са помощници, които таблицата вика.
 
 ---
 
@@ -326,7 +520,7 @@ if (this.destroyed) { this.app.destroy(true); return; }
 
 Сетерът вика `redraw()`, който подрежда символите. Последиците са огромни: **въртенето е tween на едно число**, а **спирането на резултат е да завършиш на правилното число**.
 
-#### [reelMath.ts](../src/view/reelMath.ts)
+#### [reelMath.ts](../src/view/helpers/reelMath.ts)
 
 ```ts
 reelWindow(stripLength, position, rows) // → [{ stripIndex, y }] за rows+2 слота
@@ -400,7 +594,7 @@ from ──(линейно, същата скорост)──▶ target − bou
 - стоп: барабан `i` спира след `i × stopStagger`, а `Promise.all` чака всички;
 - `minSpinTime`: ако сървърът отговори за 20 ms, барабаните пак се въртят поне толкова. Това е решение на **презентацията**, затова е във view-то, а не в машината.
 
-#### [reelTiming.ts](../src/view/reelTiming.ts): усещането е config
+#### [reelTiming.ts](../src/view/helpers/reelTiming.ts): усещането е config
 
 Скорост, stagger, bounce, minTravel: всички „магически числа“ са на едно място, в именувани набори (`NORMAL_TIMING`, `TURBO_TIMING`, `QUICK_STOP_TIMING`).
 
@@ -564,7 +758,7 @@ fsIntro / fsOutro: същото
 
 HUD-ът сменя височината си чрез CSS, контейнерът на canvas-а се свива, а Pixi го забелязва. Никой не вика никого.
 
-#### [responsive.ts](../src/view/responsive.ts)
+#### [responsive.ts](../src/view/constants/responsive.ts)
 
 ```ts
 DESIGNS = { landscape: 1280×720, portrait: 840×1400 }
@@ -599,7 +793,7 @@ sceneLayout(orientation)        // къде са машината и загла�
 
 **Какво:** SVG символи, Pixi manifest, фаза `loading` и preloader.
 
-#### [assets.ts](../src/view/assets.ts): manifest и bundles
+#### [assets.ts](../src/view/constants/assets.ts): manifest и bundles
 
 ```ts
 import sevenUrl from '../assets/symbols/seven.svg';  // Vite → URL с хеш
@@ -761,7 +955,7 @@ Free spins са **режим** (`freeSpins !== null` в store-а), а не от�
 **Нов символ:**
 1. `SymbolId` в [types.ts](../src/core/types.ts) (и в `paytable`, ако плаща по линии);
 2. в лентите в [config.ts](../src/core/config.ts) (в края, ако не искаш да местиш сценариите);
-3. SVG в `src/assets/symbols/` и ред в manifest-а в [assets.ts](../src/view/assets.ts).
+3. SVG в `src/assets/symbols/` и ред в manifest-а в [assets.ts](../src/view/constants/assets.ts).
 
 Кодът на барабаните не се пипа.
 
@@ -799,6 +993,8 @@ Core и view не се пипат.
 ---
 
 ## Част 7. От една игра към игра всеки месец
+
+> Практичният вариант (минимални промени, без plugin система) е в отделен файл: [MULTI-GAME.md](MULTI-GAME.md).
 
 Целта: всеки месец нова слот игра с различни бонуси и механики. Всяка се прави „от нулата“, но без копиране на код от старата.
 
